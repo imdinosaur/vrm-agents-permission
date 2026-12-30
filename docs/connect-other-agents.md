@@ -24,9 +24,9 @@
 
 ## 現在的程式怎麼運作
 
-`electron/sessions.ts` 每 0.3 秒讀一次 `~/.claude/sessions/*.json`，得到 `{ total, waiting: { id, name }[] }`。`electron/main.ts` 的 `watchSessions` 發現名單變了，就送給網頁；網頁照名單決定誰坐哪個位子（`src/seating.ts`）、開關視窗（`src/main.ts`）。
+`electron/sessions.ts` 每 0.3 秒讀一次 `~/.claude/sessions/*.json`，得到 `{ total, waiting: { id, source, name }[] }`。`electron/main.ts` 的 `watchSessions` 發現名單變了，就送給網頁；網頁照名單決定誰坐哪個位子（`src/seating.ts`）、開關視窗（`src/main.ts`）。
 
-**所以只要把 Codex 和 Antigravity 正在等的 session 併進 `waiting`，其他都不用改。**
+**所以只要把 Codex 和 Antigravity 正在等的 session 併進 `waiting`，其他都不用改。** `source` 填 `codex` 或 `antigravity`（和回報檔的 `source` 一樣），就會用 `models.json` 指定的模型。
 
 動手前要知道的限制：
 
@@ -64,7 +64,7 @@ Antigravity 狀態列 ────┘
 | 檔案 | 內容 |
 |---|---|
 | `shared/windows.ts` | `Waiting.id` 從 `number` 改成 `string`，不同來源才不會撞號：`claude:1234`、`codex:thr_123`、`antigravity:…` |
-| `electron/sessions.ts`、`src/main.ts` 的 `cast`、`test/seating.test.ts`、`test/sessions.test.ts` | 跟著改成字串 |
+| `electron/sessions.ts`、`test/seating.test.ts`、`test/sessions.test.ts` | 跟著改成字串 |
 | `electron/reports.ts`（新） | 讀回報檔，同一個 session 的好幾個請求合成一個角色；壞掉的檔案略過；太舊的刪掉（見[殘留的回報檔](#殘留的回報檔)） |
 | `electron/main.ts` 的 `watchSessions` | 合併兩邊的名單；系統匣的數字也要算進去 |
 | `reporters/codex.mjs`（新） | Codex 的 hooks 執行這個 |

@@ -2,7 +2,7 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { stripTypeScriptTypes } from 'node:module';
 import path from 'node:path';
 import { expect, it } from 'vitest';
-import { fileFor, modelsIn } from '../electron/pageFiles';
+import { fileFor } from '../electron/pageFiles';
 
 /** Electron 直接執行這些檔案，只會拿掉型別；enum、建構子的參數屬性這類寫法型別檢查會過，執行時才壞。 */
 const files = ['electron', 'shared'].flatMap((folder) =>
@@ -22,8 +22,4 @@ it('網頁讀得到打包好的檔案和模型，讀不到其他地方', () => {
   for (const outside of ['/..%2Fpackage.json', '/models/..%2F..%2Fsecret', '/models/..%5C..%5Csecret']) {
     expect(fileFor(outside, project)).toBeNull();
   }
-});
-
-it('模型照名稱和編號排，其他檔案不算', () => {
-  expect(modelsIn(['avatar-10.vrm', 'avatar-2.VRM', 'readme.txt', 'avatar.vrm'])).toEqual(['avatar.vrm', 'avatar-2.VRM', 'avatar-10.vrm']);
 });

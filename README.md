@@ -18,7 +18,21 @@ npm start
 
 ## 模型
 
-把 `.vrm` 放進 `models/`，照名稱輪流使用；沒有的話是方塊人。模型通常禁止再散布，所以不會提交。不支援 MMD（`.pmx`）。
+預設是附在專案裡的 `claude-chan.vrm`。要換的話，把 `.vrm` 放進 `models/`，在 `models.json` 寫每種程式各用哪個檔案：
+
+```json
+{
+  "claude": "claude-chan.vrm",
+  "codex": "claude-chan.vrm",
+  "antigravity": "claude-chan.vrm"
+}
+```
+
+改完在系統匣的圖示按右鍵選「重新載入」。沒寫到的用 `claude-chan.vrm`；寫錯的也是，並在終端機說明哪裡錯。模型檔壞掉時用方塊人。`codex` 和 `antigravity` 可以先寫好，接上之後才會用到。
+
+其他模型通常禁止再散布，所以只有 `claude-chan.vrm` 會提交。不支援 MMD（`.pmx`）。
+
+`claude-chan.vrm` 由 sieg 製作，採用 [VRM Public License 1.0](https://vrm.dev/licenses/1.0/)：個人和公司都可以使用，包括商業用途；可以修改和再散布，但必須標示作者。不能用在過度暴力、過度性、政治或宗教、反社會或仇恨的內容。
 
 ## 怎麼知道誰在等
 

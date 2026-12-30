@@ -1,7 +1,6 @@
 /** 有 session 等你授權時才出現的角色，全部由這個看不見的網頁來畫。 */
 import type { Waiting } from '../shared/windows';
-import type { RigFactory } from './avatar/rig';
-import { blocks, loadModels } from './models';
+import { blocks, modelPicker } from './models';
 import { createPainter } from './painter';
 import { Seat } from './seat';
 import { type Seating, seatWaiting } from './seating';
@@ -13,23 +12,20 @@ const painter = createPainter({
   onLost: () => console.warn('顯示卡中斷了繪圖，恢復後會自動重新載入'),
   reload: () => location.reload(),
 });
-const models: Promise<readonly RigFactory[]> = loadModels(painter.upload).catch((error: unknown) => {
-  console.error('模型載入失敗，改用方塊人', error);
-  return [blocks];
-});
+const modelFor = modelPicker(painter.upload);
 
-/** 誰演過第幾個模型；同一個 session 每次都是同一個角色。 */
-const cast = new Map<number, number>();
 let seating: Seating = new Map();
 const seats = new Map<number, Seat>();
 let drawing: ReturnType<typeof setInterval> | undefined;
 
 function open(slot: number, session: Waiting): Seat {
   const seat = new Seat(slot, painter);
-  const role = cast.get(session.id) ?? cast.size;
-  cast.set(session.id, role);
-  models
-    .then((all) => seat.fill(all[role % all.length]!))
+  modelFor(session.source)
+    .catch((error: unknown) => {
+      console.error('模型載入失敗，改用方塊人', error);
+      return blocks;
+    })
+    .then((model) => seat.fill(model))
     .catch((error: unknown) => console.error('角色載入失敗', error));
   return seat;
 }

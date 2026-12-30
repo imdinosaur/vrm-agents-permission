@@ -1,10 +1,10 @@
 /** 有 session 等你授權時，桌面上才會出現角色。看不見的網頁負責畫圖，每個角色各有一個透明的小視窗。 */
-import { readdirSync } from 'node:fs';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { app, BrowserWindow, Menu, net, protocol, Tray } from 'electron';
+import { readCasting } from './casting.ts';
 import { DeskmateWindows } from './deskmateWindows.ts';
-import { fileFor, modelsIn } from './pageFiles.ts';
+import { fileFor } from './pageFiles.ts';
 import { SessionReader, SESSIONS_FOLDER } from './sessions.ts';
 
 const NAME = 'VRM 授權提醒';
@@ -19,9 +19,7 @@ let tray: Tray | null = null;
 function servePage(): void {
   protocol.handle('app', async ({ url }) => {
     const { pathname } = new URL(url);
-    if (pathname === '/models/') {
-      return Response.json(modelsIn(readdirSync(path.join(PROJECT, 'models'))));
-    }
+    if (pathname === '/models/') return Response.json(readCasting(PROJECT));
     const file = fileFor(pathname, PROJECT);
     const missing = () => new Response('找不到檔案', { status: 404 });
     return file === null ? missing() : net.fetch(pathToFileURL(file).href).catch(missing);

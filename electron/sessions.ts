@@ -34,6 +34,7 @@ function parse(text: string): Session | null {
   const folder = typeof cwd === 'string' ? path.basename(cwd) : '';
   return {
     id: pid,
+    source: 'claude',
     name: (typeof name === 'string' && name) || folder || `Claude ${pid}`,
     needsPermission: status === 'waiting' && PERMISSION.has(waitingFor),
   };
@@ -65,7 +66,7 @@ export class SessionReader {
     const sessions = [...this.known.values()].filter((session) => session !== null && this.alive(session.id)) as Session[];
     return {
       total: sessions.length,
-      waiting: sessions.filter(({ needsPermission }) => needsPermission).map(({ id, name }) => ({ id, name })),
+      waiting: sessions.filter(({ needsPermission }) => needsPermission).map(({ id, source, name }) => ({ id, source, name })),
     };
   }
 

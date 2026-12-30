@@ -12,8 +12,14 @@ export function slotOf(name: string): number | null {
   return slot === undefined ? null : Number(slot);
 }
 
+/** 會等你授權的程式；models.json 用這些名稱指定模型。目前只有 claude 真的接上了。 */
+export const SOURCES = ['claude', 'codex', 'antigravity'] as const;
+export type Source = (typeof SOURCES)[number];
+
 /** 正在等你授權的 session。 */
 export interface Waiting {
   readonly id: number;
+  /** 哪種程式的 session，決定用哪個模型。 */
+  readonly source: Source;
   readonly name: string;
 }

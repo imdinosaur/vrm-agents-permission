@@ -1,4 +1,5 @@
 node_modules/
 dist/
-# 模型通常禁止再散布，不要提交
+# 模型通常禁止再散布，不要提交；claude-chan 是自己做的，可以
 *.vrm
+!models/claude-chan.vrm

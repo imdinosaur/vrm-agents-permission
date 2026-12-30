@@ -20,7 +20,7 @@ it('只有等授權的才算；工作中、閒著、問你問題的都不算', (
   write(2, { status: 'busy' });
   write(3, { status: 'idle' });
   write(4, { status: 'waiting', waitingFor: 'input needed' });
-  expect(reader().read()).toEqual({ total: 4, waiting: [{ id: 1, name: '工作 1' }] });
+  expect(reader().read()).toEqual({ total: 4, waiting: [{ id: 1, source: 'claude', name: '工作 1' }] });
 });
 
 it('回覆之後就不在名單裡', () => {
@@ -34,7 +34,7 @@ it('回覆之後就不在名單裡', () => {
 it('程式已經結束的不算，檔案可能還留著', () => {
   write(1, asking);
   write(2, asking);
-  expect(reader((pid) => pid === 2).read()).toEqual({ total: 1, waiting: [{ id: 2, name: '工作 2' }] });
+  expect(reader((pid) => pid === 2).read()).toEqual({ total: 1, waiting: [{ id: 2, source: 'claude', name: '工作 2' }] });
 });
 
 it('讀到寫一半的檔案時，沿用上次的內容', () => {
@@ -52,7 +52,7 @@ it('沒有名稱時用資料夾的名稱；不認得的內容略過', () => {
   write(2, { status: undefined });
   writeFileSync(path.join(folder, '3.json'), 'null');
   writeFileSync(path.join(folder, '4.key'), 'x');
-  expect(reader().read()).toEqual({ total: 1, waiting: [{ id: 1, name: 'web' }] });
+  expect(reader().read()).toEqual({ total: 1, waiting: [{ id: 1, source: 'claude', name: 'web' }] });
 });
 
 it('還沒用過 Claude Code 時是空的', () => {

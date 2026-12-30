@@ -1,7 +1,7 @@
 import { expect, it } from 'vitest';
 import { MAX_SEATS, seatWaiting, type Seating } from '../src/seating';
 
-const session = (id: number, name = `工作 ${id}`) => ({ id, name });
+const session = (id: number, name = `工作 ${id}`) => ({ id, source: 'claude' as const, name });
 const ids = (seating: Seating) => Object.fromEntries([...seating].map(([slot, { id }]) => [slot, id]));
 
 it('沒有人等授權時，桌面上沒有角色', () => {
