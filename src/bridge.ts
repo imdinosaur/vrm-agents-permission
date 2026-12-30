@@ -1,0 +1,31 @@
+import type { Waiting } from '../shared/windows';
+
+/** 由 electron/preload.cjs 提供；name：window.open 時取的名稱。 */
+interface Bridge {
+  /** 誰在等授權；一開始和每次有變化時都會收到完整的名單。 */
+  onWaiting(listen: (waiting: readonly Waiting[]) => void): void;
+  catchMouse(name: string, on: boolean): void;
+  grab(name: string): void;
+  release(name: string): void;
+}
+
+declare global {
+  interface Window {
+    readonly bridge: Bridge;
+  }
+}
+
+/** 對一個角色的視窗能做的事。 */
+export interface DesktopWindow {
+  /** true = 接住滑鼠；false = 讓滑鼠穿到後面的視窗，但仍然收得到移動。 */
+  catchMouse(on: boolean): void;
+  /** 開始跟著滑鼠走，直到放開。 */
+  grab(): void;
+  release(): void;
+}
+
+/** 指定名稱的那個視窗。 */
+export function desktopWindow(name: string): DesktopWindow {
+  const { bridge } = window;
+  return { catchMouse: (on) => bridge.catchMouse(name, on), grab: () => bridge.grab(name), release: () => bridge.release(name) };
+}

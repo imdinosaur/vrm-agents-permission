@@ -1,0 +1,60 @@
+/* 角色的小視窗是透明的，沒有畫到的地方會直接看到桌面。 */
+body {
+  margin: 0;
+  overflow: hidden;
+  font:
+    13px/1.35 system-ui,
+    'Microsoft JhengHei',
+    'Noto Sans TC',
+    sans-serif;
+  opacity: 0;
+  transition: opacity 0.4s; /* 要和 seat.ts 的 FADE_MS 一致 */
+}
+body.here {
+  opacity: 1;
+}
+canvas {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.tag,
+.note {
+  position: fixed;
+  overflow: hidden;
+  border-radius: 10px;
+  color: #fff;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  pointer-events: none; /* 拖曳時不擋住底下的角色 */
+}
+/* left、top 是名牌下緣的中央。 */
+.tag {
+  display: grid;
+  max-width: 220px;
+  padding: 4px 10px;
+  background: #b3261e;
+  text-align: center;
+  translate: -50% -100%;
+}
+.tag > * {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.note {
+  top: 4px;
+  left: 50%;
+  padding: 3px 10px;
+  background: #23273ad9;
+  font-size: 12px;
+  translate: -50%;
+}
+[hidden] {
+  display: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  body {
+    transition: none;
+  }
+}

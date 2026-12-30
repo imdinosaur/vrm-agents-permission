@@ -1,0 +1,4 @@
+node_modules/
+dist/
+# 模型通常禁止再散布，不要提交
+*.vrm
