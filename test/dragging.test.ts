@@ -103,3 +103,13 @@ it('右鍵，或沒有碰到角色時，不會拿起來', () => {
   press();
   expect(calls).not.toContain('拿起');
 });
+
+it('記得滑鼠有沒有動過，看過一次就算沒動；畫面都一樣的時候，才知道要不要重新看', () => {
+  expect(dragging.stirred).toBe(false);
+  page('pointermove', { clientX: 150, clientY: 50 });
+  expect(dragging.stirred).toBe(true);
+  dragging.update(isDrawn);
+  expect(dragging.stirred).toBe(false);
+  page('pointerleave');
+  expect(dragging.stirred).toBe(true);
+});

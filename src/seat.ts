@@ -1,15 +1,17 @@
-import { DirectionalLight, HemisphereLight, MathUtils, PerspectiveCamera, Scene } from 'three';
+import { DirectionalLight, HemisphereLight, MathUtils, type Object3D, PerspectiveCamera, Scene } from 'three';
 import { WINDOW, windowName } from '../shared/windows';
 import { Trail } from './avatar/afterimage/trail';
 import { Avatar } from './avatar/avatar';
 import { ACTS, type Sound, soundBetween, type Stage } from './avatar/calling';
 import type { RigFactory } from './avatar/rig';
+import { Stone } from './avatar/stone/stone';
+import { RESTORE, restoringAt } from './avatar/stone/timing';
 import { desktopWindow } from './bridge';
 import { Dragging } from './dragging';
-import { Entrance, SHOWN } from './entrance';
+import { backOut, Entrance, SHOWN } from './entrance';
 import { blocks } from './models';
 import type { Painter } from './painter';
-import type { Mood } from './patience';
+import { type Mood, STONE_TURN } from './patience';
 import css from './style.css?inline';
 import { aim, exitsOf, type Framing, framingOf, hidingDepth, type Shot } from './view';
 
@@ -23,6 +25,8 @@ const WARM_UP_STEP = 1 / 30;
 /** 佔滿螢幕時，名牌放大幾倍；比 TALL（像素）矮的螢幕照比例小一點，才不會蓋住臉。 */
 const BIG_TAG = 2.4;
 const TALL = 1040;
+/** 變成石頭之前幾次出現就開始準備；要算好幾萬個三角形，分成小段慢慢做。 */
+const STONE_EARLY = 3;
 /** 名牌離視窗上緣至少多遠（像素）。 */
 const TAG_MARGIN = 8;
 
@@ -44,6 +48,7 @@ export class Seat {
   private readonly paper: CanvasRenderingContext2D;
   private readonly tag: HTMLElement;
   private readonly name: HTMLElement;
+  private readonly plea: HTMLElement;
   private readonly hint: HTMLElement;
   private readonly note: HTMLElement;
   private readonly scene = new Scene();
@@ -52,11 +57,16 @@ export class Seat {
   private readonly entrance: Entrance;
   private avatar: Avatar | null = null;
   private trail: Trail | null = null;
+  private stone: Stone | null = null;
+  /** 收到回覆後，從石頭變回來演到第幾秒；null = 不用演。 */
+  private restoring: number | null = null;
   /** 已經抽過要不要有殘影的是哪一次出現。 */
   private drawnFor: Mood | null = null;
   /** 平常大小時，身體中心在現在這個視窗的哪裡（像素，從左邊算起）。 */
   private home = WINDOW.width / 2;
   private left = false;
+  /** 上一張圖畫的時候，視窗多大。 */
+  private painted = '';
 
   /** slot：第幾個位子，決定視窗放在哪裡；onCalm：佔滿螢幕時被點了一下；trailChance：每次出現時，有多少機率帶著殘影（0～1）。 */
   constructor(
@@ -75,7 +85,8 @@ export class Seat {
     this.name = page.createElement('strong');
     this.hint = Object.assign(page.createElement('small'), { textContent: '點我一下，先縮回去', hidden: true });
     this.tag = Object.assign(page.createElement('div'), { className: 'tag' });
-    this.tag.append(this.name, Object.assign(page.createElement('span'), { textContent: '需要你授權' }), this.hint);
+    this.plea = Object.assign(page.createElement('span'), { textContent: '需要你授權' });
+    this.tag.append(this.name, this.plea, this.hint);
     this.note = Object.assign(page.createElement('div'), { className: 'note', hidden: true });
     page.body.append(canvas, this.tag, this.note);
 
@@ -100,6 +111,16 @@ export class Seat {
     return this.avatar !== null && !this.closed && !this.view.document.hidden;
   }
 
+  /** 還在演離開的動作，要繼續 update；演完視窗會自己關掉。 */
+  get departing(): boolean {
+    return this.restoring !== null;
+  }
+
+  /** 變成石頭躺好了，不會再有動作和聲音。 */
+  get still(): boolean {
+    return this.stone?.still ?? false;
+  }
+
   /** 角色載入好就出現；模型壞掉時改用方塊人。 */
   async fill(model: RigFactory): Promise<void> {
     const create = async (from: RigFactory) => new Avatar(await from());
@@ -111,7 +132,9 @@ export class Seat {
     this.scene.add(avatar.rig.root);
     this.avatar = avatar;
     for (let time = 0; time < WARM_UP; time += WARM_UP_STEP) this.pose(avatar, WARM_UP_STEP);
-    this.trail = new Trail(avatar, this.scene, this.camera, (object) => this.painter.prepare(object, this.scene, this.camera));
+    const prepare = (object: Object3D) => this.painter.prepare(object, this.scene, this.camera);
+    this.trail = new Trail(avatar, this.scene, this.camera, prepare);
+    this.stone = new Stone(avatar, this.scene, prepare);
     this.view.document.body.classList.add('here');
   }
 
@@ -124,28 +147,47 @@ export class Seat {
 
   /** 演一小段再畫出來；有該發出的聲音時回傳。 */
   update(delta: number, mood: Mood): Sound | null {
-    if (!this.avatar || !this.visible) return null; // 藏起來時不用畫
+    if (this.restoring !== null) this.restore(delta);
+    if (!this.avatar || !this.visible || this.restoring !== null) return null; // 藏起來時不用畫
     const { mood: before, seconds } = this.entrance;
-    this.entrance.update(delta, mood);
+    this.entrance.update(delta, this.possible(mood));
+    const asleep = this.still;
     this.pose(this.avatar, delta);
     this.playTrail(delta);
-    this.painter.paint(this.scene, this.camera, this.paper, this.size);
     this.dragging.big = this.entrance.big;
-    this.dragging.update(this.painter.isDrawn);
     this.placeTag(this.avatar);
+    // 石頭可能會躺一整晚：畫面都一樣，就留著上一張；滑鼠動了才重畫，看有沒有碰到。
+    const { width, height } = this.size;
+    const canvas = `${width}x${height}`;
+    if (!asleep || !this.still || this.dragging.stirred || canvas !== this.painted) {
+      this.painter.paint(this.scene, this.camera, this.paper, this.size);
+      this.dragging.update(this.painter.isDrawn);
+      this.painted = canvas;
+    }
     const quiet = this.entrance.leaving || this.entrance.mood !== before;
     return quiet ? null : soundBetween(ACTS[before.act], this.stageOf(this.avatar, this.framingOf(this.avatar)), seconds, this.entrance.seconds);
   }
 
-  /** 淡出後關掉視窗；最後一張圖留在視窗上，角色可以先丟掉。 */
+  /** 收到回覆了。已經變成石頭的，先重組回來再離開（departing）；其他的直接離開。 */
   leave(): void {
     this.left = true;
+    if (!this.stone?.frozen || !this.visible) return this.vanish();
+    this.dragging.stop(); // 佔滿螢幕時，離開的途中就要能點到後面
+    this.tag.classList.add('restoring');
+    this.restore(0);
+  }
+
+  /** 淡出後關掉視窗；最後一張圖留在視窗上，角色可以先丟掉。 */
+  private vanish(): void {
+    this.restoring = null;
     this.trail?.dispose();
     this.trail = null;
+    this.stone?.dispose();
+    this.stone = null;
     this.avatar?.dispose();
     this.avatar = null;
     if (this.closed) return;
-    this.dragging.stop(); // 佔滿螢幕時，淡出的途中就要能點到後面
+    this.dragging.stop();
     this.view.document.body.classList.remove('here');
     setTimeout(() => this.view.close(), FADE_MS);
   }
@@ -154,13 +196,39 @@ export class Seat {
     return { width: this.view.innerWidth, height: this.view.innerHeight };
   }
 
+  /** 石頭 → 網格 → 本尊 → 開心地跳一下 → 縮下去。 */
+  private restore(delta: number): void {
+    const seconds = (this.restoring ?? 0) + delta;
+    this.restoring = seconds;
+    const { avatar, stone } = this;
+    if (!avatar || !stone || !this.visible || seconds >= RESTORE.end) return this.vanish();
+    stone.restore(seconds);
+    const rise = 1 - MathUtils.clamp((seconds - RESTORE.duck) / (RESTORE.end - RESTORE.duck), 0, 1);
+    const framing = this.framingOf(avatar);
+    if (!stone.frozen) {
+      const pose = ACTS.restored.pose(seconds - RESTORE.cheer, this.stageOf(avatar, framing));
+      avatar.update(delta, this.camera, pose, (1 - backOut(rise)) * hidingDepth(avatar.bust, framing));
+    }
+    const { done } = restoringAt(seconds);
+    this.plea.textContent = done < 1 ? `重組中 ${Math.floor(done * 100)}%` : '重組完成';
+    this.placeTag(avatar);
+    this.painter.paint(this.scene, this.camera, this.paper, this.size);
+  }
+
+  /** 石頭還沒準備好（或做不出來）時，先繼續拍螢幕。 */
+  private possible(mood: Mood): Mood {
+    if (mood.turn >= STONE_TURN - STONE_EARLY) this.stone?.warm();
+    if (mood.act !== 'petrified' || this.stone?.ready) return mood;
+    return { act: 'knocking', whole: false, growth: 1, turn: STONE_TURN - 0.5 };
+  }
+
   /** 每次出現時抽一次，哪個動作都有可能帶著殘影；縮下去時收掉。 */
   private playTrail(delta: number): void {
     const { leaving, mood } = this.entrance;
     if (leaving) this.trail?.stop();
     else if (mood !== this.drawnFor) {
       this.drawnFor = mood;
-      if (Math.random() < this.trailChance) this.trail?.start(ACTS[mood.act].runs ? 'road' : this.entrance.big ? 'wide' : 'near');
+      if (!ACTS[mood.act].once && Math.random() < this.trailChance) this.trail?.start(ACTS[mood.act].runs ? 'road' : this.entrance.big ? 'wide' : 'near');
     }
     this.trail?.update(delta);
   }
@@ -169,8 +237,11 @@ export class Seat {
     const { mood: { act }, seconds, rise } = this.entrance;
     const framing = this.framingOf(avatar);
     const pose = ACTS[act].pose(seconds, this.stageOf(avatar, framing));
+    const lowered = (1 - rise) * hidingDepth(avatar.bust, framing);
     aim(this.camera, this.size, framing, pose.step.along * avatar.bust.leg);
-    avatar.update(delta, this.camera, pose, (1 - rise) * hidingDepth(avatar.bust, framing));
+    if (act !== 'petrified') this.stone?.reset();
+    if (!this.stone?.frozen) avatar.update(delta, this.camera, pose, lowered);
+    if (act === 'petrified') this.stone?.petrify(seconds, lowered);
   }
 
   private framingOf({ bust }: Avatar): Framing {
@@ -185,13 +256,14 @@ export class Seat {
   }
 
   /** 名牌跟著頭頂，佔滿螢幕時跟著變大，但不會跑出上緣。 */
-  private placeTag({ crown }: Avatar): void {
+  private placeTag(avatar: Avatar): void {
+    const crown = this.stone?.crown ?? avatar.crown;
     const { width, height } = this.size;
     const { big, rise, mood: { growth } } = this.entrance;
     const scale = MathUtils.lerp(1, BIG_TAG * Math.min(1, height / TALL), growth);
     const { x, y } = crown.project(this.camera);
     const lowest = this.tag.offsetHeight * scale + TAG_MARGIN;
-    this.hint.hidden = !big;
+    this.hint.hidden = !big || this.restoring !== null;
     this.tag.style.opacity = `${Math.min(1, rise * 3)}`; // 名牌比頭高，人躲下去時還會露出一截
     this.tag.style.scale = `${scale}`;
     this.tag.style.left = `${((x + 1) / 2) * width}px`;

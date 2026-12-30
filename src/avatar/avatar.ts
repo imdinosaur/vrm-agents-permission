@@ -73,7 +73,7 @@ export class Avatar {
     return rotations;
   }
 
-  private applyFace({ expressions }: Pose, delta: number): void {
+  private applyFace({ expressions, staring }: Pose, delta: number): void {
     for (const name of EMOTIONS) {
       const weight = MathUtils.damp(this.emotions.get(name) ?? 0, expressions[name] ?? 0, 6, delta);
       this.emotions.set(name, weight);
@@ -82,7 +82,7 @@ export class Avatar {
     this.nextBlink -= delta;
     const progress = -this.nextBlink / BLINK_SECONDS;
     // 笑的時候眼睛已經瞇起來了，再眨眼會變形。
-    const open = 1 - (this.emotions.get('happy') ?? 0);
+    const open = staring ? 0 : 1 - (this.emotions.get('happy') ?? 0);
     this.rig.express('blink', progress > 0 && progress < 1 ? Math.sin(progress * Math.PI) * open : 0);
     if (progress >= 1) this.nextBlink = 1.5 + Math.random() * 4;
   }

@@ -1,6 +1,7 @@
 import { dancing, dashing } from './moving';
 import type { BoneName, Emotion } from './rig';
 import { type Bones, type Rotation, toQuaternion, toRotation } from './rotation';
+import { PETRIFY } from './stone/timing';
 
 export interface Pose {
   readonly bones: Bones;
@@ -9,6 +10,8 @@ export interface Pose {
   readonly lift: number;
   /** 用腿移動了多少，以腿長為 1：along 往右，up 往上，膝蓋彎的時候是負的。turn：身體朝向右邊多少（弧度）。 */
   readonly step: { readonly along: number; readonly up: number; readonly turn: number };
+  /** 瞪大眼睛，不眨眼。 */
+  readonly staring?: true;
 }
 
 /** 同一個動作，不同身材、露出的部分不同時，幅度要調整。 */
@@ -22,8 +25,8 @@ export interface Stage {
   readonly seconds: number;
 }
 
-export type ActName = 'peeking' | 'hopping' | 'swaying' | 'knocking' | 'dashing' | 'dancing';
-export type Sound = 'shout' | 'bell' | 'knock' | 'step';
+export type ActName = 'peeking' | 'hopping' | 'swaying' | 'knocking' | 'dashing' | 'dancing' | 'petrified' | 'restored';
+export type Sound = 'shout' | 'bell' | 'knock' | 'step' | 'thud';
 
 export interface Beat {
   readonly sound: Sound;
@@ -31,10 +34,12 @@ export interface Beat {
   readonly at: number;
 }
 
-/** 一個動作，和它的聲音：每 period 秒重複一次。 */
+/** 一個動作，和它的聲音：每 period 秒重複一次，Infinity 是只響一次。 */
 export interface Act {
   /** 會跑過整個螢幕，不是待在原地。 */
   readonly runs?: true;
+  /** 一輩子只演一次，不會帶著殘影。 */
+  readonly once?: true;
   readonly pose: (seconds: number, stage: Stage) => Pose;
   readonly noise?: (stage: Stage) => { readonly period: number; readonly beats: readonly Beat[] };
 }
@@ -227,11 +232,56 @@ const knocking: Act = {
   noise: () => ({ period: KNOCK_CYCLE, beats: KNOCKS.map((at) => ({ sound: 'knock', at })) }),
 };
 
-export const ACTS: Readonly<Record<ActName, Act>> = { peeking, hopping, swaying, knocking, dashing, dancing };
+/** 朝你伸出手，越抖越小，最後僵在那裡；變成石頭和倒下由 stone.ts 處理。 */
+const petrified: Act = {
+  once: true,
+  pose(t, { chibi }) {
+    const alive = 1 - ramp(t, PETRIFY.creep.from, PETRIFY.creep.to);
+    const reach = ramp(t, 0.4, 1);
+    const shiver = wave(t, 7) * 0.02 * alive * reach;
+    const legs = standing(0.05, 0, [0, 0, 0]);
+    const begging = limb('right', { Shoulder: [0, -0.25, 0.05], UpperArm: [0, -1.25, chibi ? -0.1 : -0.3], LowerArm: [0, -0.15, 0.15], Hand: [PALM_OUT, 0, 0.3] });
+    return {
+      bones: {
+        ...legs.bones,
+        spine: [0.06, 0, shiver],
+        chest: [0.04, 0.08 * reach, 0],
+        head: [-0.06, 0, 0.1 * reach + shiver],
+        ...loweredArm('left'),
+        ...between(loweredArm('right'), begging, reach),
+        ...openHands,
+      },
+      expressions: { surprised: 1 },
+      lift: 0,
+      step: legs.step,
+      staring: true,
+    };
+  },
+  // 只有撞到地上的那一聲，之後就安靜了。
+  noise: () => ({ period: Infinity, beats: [{ sound: 'thud', at: PETRIFY.fall.to }] }),
+};
+
+/** 從石頭變回來：從僵住的姿勢鬆開，舉起雙手開心地跳一下。 */
+const restored: Act = {
+  once: true,
+  pose(t, stage) {
+    const { chibi } = stage;
+    const stiff = petrified.pose(PETRIFY.creep.to, stage);
+    const free = ramp(t, 0, 0.3);
+    const air = Math.max(0, Math.sin(ramp(t, 0.25, 0.75) * Math.PI));
+    const legs = standing(0.05 + (1 - air) * ramp(t, 0.1, 0.25) * (1 - ramp(t, 0.75, 0.95)) * 0.25, air * 0.6, [0, 0, 0]);
+    const cheer = { ...legs.bones, spine: [-0.05, 0, 0], chest: [-0.03, 0, 0], head: [-0.05, 0, 0], ...raisedArm('left', chibi, wave(t, 2)), ...raisedArm('right', chibi, -wave(t, 2)), ...openHands } satisfies Bones;
+    return { bones: between(stiff.bones, cheer, free), expressions: { happy: 1 }, lift: air * 0.2, step: legs.step };
+  },
+};
+
+export const ACTS: Readonly<Record<ActName, Act>> = { peeking, hopping, swaying, knocking, dashing, dancing, petrified, restored };
 
 /** 從第 from 秒演到第 to 秒之間，有沒有該發出聲音的時候。 */
 export function soundBetween({ noise }: Act, stage: Stage, from: number, to: number): Sound | null {
   if (!noise) return null;
   const { period, beats } = noise(stage);
-  return beats.find(({ at }) => Math.floor((to - at) / period) > Math.floor((from - at) / period))?.sound ?? null;
+  /** 到現在響過幾次。 */
+  const times = (since: number) => (period === Infinity ? Number(since >= 0) : Math.floor(since / period));
+  return beats.find(({ at }) => times(to - at) > times(from - at))?.sound ?? null;
 }

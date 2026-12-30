@@ -40,6 +40,15 @@ canvas {
   translate: -50% -100%;
   transform-origin: 50% 100%; /* 變大時往上長，不會蓋住臉 */
 }
+/* 從石頭重組回來時，換成 FUI 面板的樣子。 */
+.tag.restoring {
+  border: 1px solid #6fd0ff;
+  border-radius: 2px;
+  background: #0a2748e6;
+  color: #bfeaff;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.06em;
+}
 .tag > * {
   overflow: hidden;
   text-overflow: ellipsis;

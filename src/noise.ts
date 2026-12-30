@@ -58,7 +58,14 @@ const step: Voice = (context, out, at) => {
   tone(context, envelope(context, out, at, 0.45, 0.002, 0.06), 'triangle', at, 0.07, [420, 160]);
 };
 
-export const VOICES: Readonly<Record<Sound, Voice>> = { shout, bell, knock, step };
+/** 石頭倒在地上：很低的一聲「咚」，加上碎石子的聲音。 */
+const thud: Voice = (context, out, at) => {
+  tone(context, envelope(context, out, at, 1.6, 0.004, 0.45), 'sine', at, 0.46, [130, 38]);
+  tone(context, envelope(context, out, at, 0.5, 0.002, 0.07), 'square', at, 0.08, [320, 90]);
+  tone(context, envelope(context, out, at + 0.36, 0.5, 0.004, 0.2), 'sine', at + 0.36, 0.21, [110, 45]);
+};
+
+export const VOICES: Readonly<Record<Sound, Voice>> = { shout, bell, knock, step, thud };
 
 /** 聲音都是現場合成的，不用音檔。第一次要發出聲音時才打開，沒有人在吵時暫停，不佔著喇叭。 */
 export class Noise {

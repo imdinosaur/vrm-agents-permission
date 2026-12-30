@@ -6,6 +6,8 @@ export const PATIENCE = 10;
 export const TURN = 4;
 /** 第幾次出現時佔滿螢幕；每次都比上次大一級。 */
 export const LEVELS = 6;
+/** 第幾次出現時變成石頭，之後就不再動、也不再吵；大約是沒有回應 3 分鐘之後。 */
+export const STONE_TURN = 41;
 /** 點一下縮回去之後，安靜多久（秒）才又開始。 */
 export const CALM = 60;
 
@@ -35,6 +37,8 @@ export interface Mood {
 
 export const PEEKING: Mood = { act: 'peeking', whole: false, growth: 0, turn: 0 };
 
+const STONE: Mood = { act: 'petrified', whole: true, growth: 1, turn: STONE_TURN };
+
 /** 等你回應的耐心，所有角色共用一份：只要你有回覆任何一個，就代表人在，重新開始算。 */
 export class Patience {
   private waited = 0;
@@ -53,6 +57,11 @@ export class Patience {
     this.waited = PATIENCE - CALM;
   }
 
+  /** 直接跳到快要變成石頭的時候，測試用。 */
+  giveUp(): void {
+    this.waited = PATIENCE + (STONE_TURN - 2) * TURN;
+  }
+
   /** 全部都回覆完了，下一次從頭算。 */
   reset(): void {
     this.waited = 0;
@@ -62,6 +71,7 @@ export class Patience {
     const loud = this.waited - PATIENCE;
     if (loud < 0) return PEEKING;
     const turn = Math.floor(loud / TURN) + 1;
+    if (turn >= STONE_TURN) return STONE;
     return { ...TURNS[(turn - 1) % TURNS.length]!, growth: Math.min(1, turn / LEVELS), turn };
   }
 }

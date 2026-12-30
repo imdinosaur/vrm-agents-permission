@@ -9,7 +9,7 @@ const PAUSE = 0.35;
 export const SHOWN = TURN - DUCK - PAUSE;
 
 /** 冒過頭一點再回來；倒著演就是先往上一點再縮下去，像在蓄力。 */
-function backOut(x: number): number {
+export function backOut(x: number): number {
   const over = 1.7;
   return 1 + (over + 1) * (x - 1) ** 3 + over * (x - 1) ** 2;
 }

@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { CALM, LEVELS, type Mood, PATIENCE, Patience, PEEKING, TURN } from '../src/patience';
+import { CALM, LEVELS, type Mood, PATIENCE, Patience, PEEKING, STONE_TURN, TURN } from '../src/patience';
 
 function waitFor(patience: Patience, seconds: number): Patience {
   for (let step = 0; step < Math.round(seconds * 10); step++) patience.update(0.1);
@@ -59,4 +59,19 @@ it('全部回覆完就忘掉剛才的安靜', () => {
   patience.calm();
   patience.reset();
   expect(waitFor(patience, PATIENCE + 0.5).mood).not.toEqual(PEEKING);
+});
+
+it('大約 3 分鐘都沒有回應就變成石頭，之後不再變；點一下或回覆了就恢復', () => {
+  const patience = waitFor(new Patience(), 165);
+  expect(patience.mood.act).not.toBe('petrified');
+  const stone = waitFor(patience, 10).mood;
+  expect(stone).toMatchObject({ act: 'petrified', whole: true, turn: STONE_TURN });
+  expect(waitFor(patience, 600).mood).toEqual(stone);
+  patience.answered();
+  expect(patience.mood).toEqual(PEEKING);
+  patience.giveUp(); // 測試模式：下一次出現就是石頭
+  expect(patience.mood.act).not.toBe('petrified');
+  expect(waitFor(patience, TURN + 0.1).mood).toEqual(stone);
+  patience.calm();
+  expect(patience.mood).toEqual(PEEKING);
 });

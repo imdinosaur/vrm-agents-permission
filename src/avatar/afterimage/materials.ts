@@ -1,5 +1,6 @@
 /** 殘影的著色程式：只剩一種色調，像賽璐珞動畫一樣分成亮、暗兩塊，邊緣有一圈深色的線。 */
-import { BackSide, Color, type IUniform, type Material, Matrix4, type Mesh, ShaderMaterial, type Side, type Texture } from 'three';
+import { BackSide, Color, type IUniform, Matrix4, type Mesh, ShaderMaterial, type Side, type Texture } from 'three';
+import { cutoffOf, isShown, isSolid, lookOf, type Painted } from '../painted';
 
 /** 亮的地方和線條的顏色，從藍到綠；剛留下的在最前面，越舊越後面。 */
 const PALETTE = [
@@ -103,26 +104,6 @@ export interface GhostLook {
   readonly lens: Matrix4;
 }
 
-/** 原本材質裡用得到的東西。 */
-interface Painted extends Material {
-  readonly map?: Texture | null;
-  readonly color?: Color;
-  readonly emissiveMap?: Texture | null;
-  readonly emissive?: Color;
-  readonly isOutline?: boolean;
-}
-
-/** 描邊、完全透明的部分（平常藏起來的表情）不用畫。 */
-const isShown = (material: Painted): boolean => material.visible && !material.isOutline && material.opacity > 0.01;
-/** 貼在表面上的半透明圖案（眉毛、腮紅）沒有自己的形狀，不用描邊。 */
-const isSolid = (material: Material): boolean => isShown(material) && !material.transparent;
-
-/** 看起來的顏色。有的模型不想受光線影響，底色是黑的，顏色都放在發光的貼圖裡。 */
-function lookOf({ map = null, color, emissiveMap, emissive }: Painted): { readonly picture: Texture | null; readonly tint: Color } {
-  if (emissiveMap && color?.getHex() === 0) return { picture: emissiveMap, tint: emissive?.clone() ?? new Color('#fff') };
-  return { picture: map, tint: color?.clone() ?? new Color('#fff') };
-}
-
 type GhostUniforms = Record<'paint' | 'ink' | 'tint', IUniform<Color>> &
   Record<'strength' | 'aside' | 'seconds' | 'cutoff', IUniform<number>> &
   Record<'eye' | 'lens', IUniform<Matrix4>> & { picture: IUniform<Texture | null> };
@@ -133,12 +114,11 @@ export class GhostMaterial extends ShaderMaterial {
 
   /** outlined：只畫往外撐開一點的背面，露出來的那一圈就是描邊。 */
   constructor(original: Painted, outlined: boolean) {
-    const { alphaTest, transparent, side } = original;
     const { picture, tint } = lookOf(original);
     super({
       name: 'afterimage',
       transparent: true,
-      side: outlined ? BackSide : (side as Side),
+      side: outlined ? BackSide : (original.side as Side),
       defines: { ...(picture ? { PICTURED: '' } : {}), ...(outlined ? { OUTLINED: '' } : {}) },
       vertexShader: VERTEX,
       fragmentShader: FRAGMENT,
@@ -152,7 +132,7 @@ export class GhostMaterial extends ShaderMaterial {
         seconds: { value: 0 },
         picture: { value: picture },
         tint: { value: tint },
-        cutoff: { value: transparent || alphaTest > 0 ? 0.5 : 0 },
+        cutoff: { value: cutoffOf(original) },
       },
     });
   }

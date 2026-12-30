@@ -9,6 +9,7 @@ export class Dragging {
   /** 滑鼠在畫面上的哪裡；不在視窗裡時是 null。 */
   private pointer: { readonly x: number; readonly y: number } | null = null;
   private touching = false;
+  private pointed = false;
   private held = false;
 
   /** surface：畫著角色的地方；onCalm：佔滿螢幕時被點了一下。 */
@@ -20,9 +21,11 @@ export class Dragging {
     const { documentElement } = surface.ownerDocument;
     documentElement.addEventListener('pointermove', ({ clientX, clientY }) => {
       this.pointer = { x: clientX, y: clientY };
+      this.pointed = true;
     });
     documentElement.addEventListener('pointerleave', () => {
       this.pointer = null;
+      this.pointed = true;
     });
     surface.addEventListener('pointerdown', ({ button, pointerId }) => {
       if (button !== LEFT_BUTTON || !this.touching) return;
@@ -36,8 +39,14 @@ export class Dragging {
     surface.addEventListener('lostpointercapture', () => this.drop());
   }
 
+  /** 上次 update 之後，滑鼠有沒有動過。 */
+  get stirred(): boolean {
+    return this.pointed;
+  }
+
   /** 每畫完一個畫面呼叫；角色自己會動，所以滑鼠沒動也要重新看。isDrawn：畫面上的這一點有沒有東西。 */
   update(isDrawn: (x: number, y: number) => boolean): void {
+    this.pointed = false;
     if (this.held && this.big) this.drop(); // 拖到一半變大了
     if (this.held) return; // 拖到一半不能放掉滑鼠
     this.touch(this.pointer !== null && isDrawn(this.pointer.x, this.pointer.y));

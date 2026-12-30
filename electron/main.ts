@@ -109,6 +109,7 @@ function startDemo(page: BrowserWindow): { readonly sessions: DemoSessions; read
       { label: '再觸發一個', click: () => sessions.ask() },
       { label: '模擬回覆（等最久的離開）', click: () => sessions.answer() },
       { label: '每次都有殘影（從頭開始）', type: 'checkbox', click: ({ checked }) => void page.loadURL(checked ? `${PAGE}?trail` : PAGE) },
+      { label: '直接等到最後（從頭開始）', click: () => void page.loadURL(`${PAGE}?stone`) },
       { type: 'separator' },
     ],
   };

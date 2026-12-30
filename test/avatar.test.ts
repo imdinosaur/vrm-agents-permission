@@ -114,6 +114,8 @@ it('探頭時安靜，其他動作照著節拍發出聲音，不會漏掉或重�
   expect(count('peeking', 30)).toBe(0);
   for (const name of names) {
     const noise = ACTS[name].noise?.(STAGE);
-    if (noise) expect(count(name, noise.period * 5), name).toBe(noise.beats.length * 5);
+    if (!noise) continue;
+    if (noise.period === Infinity) expect(count(name, 60), name).toBe(noise.beats.length); // 只響一次
+    else expect(count(name, noise.period * 5), name).toBe(noise.beats.length * 5);
   }
 });

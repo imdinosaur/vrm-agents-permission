@@ -11,8 +11,10 @@ import { type Seating, seatWaiting } from './seating';
 const FRAME_MS = 1000 / 30;
 /** 剛開始變大時的音量；佔滿螢幕時是 1。 */
 const FIRST_VOLUME = 0.3;
+/** 測試模式的選項，寫在網址後面。 */
+const options = new URLSearchParams(location.search);
 /** 每次出現時，有多少機率帶著 Sandevistan 殘影；測試模式可以改成每次都有。 */
-const TRAIL_CHANCE = new URLSearchParams(location.search).has('trail') ? 1 : 0.1;
+const TRAIL_CHANCE = options.has('trail') ? 1 : 0.1;
 
 const painter = createPainter({
   onLost: () => console.warn('顯示卡中斷了繪圖，恢復後會自動重新載入'),
@@ -24,7 +26,10 @@ const noise = new Noise();
 
 let seating: Seating = new Map();
 const seats = new Map<number, Seat>();
+/** 已經收到回覆，還在演離開的動作；位子已經讓出來了。 */
+const departing = new Set<Seat>();
 let drawing: ReturnType<typeof setInterval> | undefined;
+restart();
 
 function open(slot: number, session: Waiting): Seat {
   const seat = new Seat(slot, painter, () => patience.calm(), TRAIL_CHANCE);
@@ -39,8 +44,10 @@ function open(slot: number, session: Waiting): Seat {
 }
 
 function close(slot: number): void {
-  seats.get(slot)?.leave();
+  const seat = seats.get(slot);
   seats.delete(slot);
+  seat?.leave();
+  if (seat?.departing) departing.add(seat);
 }
 
 window.bridge.onWaiting((waiting) => {
@@ -59,14 +66,22 @@ window.bridge.onWaiting((waiting) => {
   draw();
 });
 
+/** 下一個出現的人從頭開始等；測試模式可以跳過前面 3 分鐘，直接看最後會怎樣。 */
+function restart(): void {
+  patience.reset();
+  if (options.has('stone')) patience.giveUp();
+}
+
 /** 桌面上有人時才畫圖。這個網頁看不見，沒有「螢幕更新」可以等，所以自己計時。 */
 function draw(): void {
   if (seats.size === 0) {
+    restart();
+    noise.rest();
+  }
+  if (seats.size + departing.size === 0) {
     clearInterval(drawing);
     drawing = undefined;
-    patience.reset();
     painter.rest();
-    noise.rest();
     return;
   }
   let last = performance.now();
@@ -82,6 +97,12 @@ function draw(): void {
 function play(delta: number): void {
   const [first] = seats.values(); // Map 照加入的順序排，第一個就是等最久的
   if (first?.visible) patience.update(delta);
+  for (const seat of departing) {
+    seat.update(delta, PEEKING);
+    if (!seat.departing) departing.delete(seat);
+  }
+  if (seats.size + departing.size === 0) draw(); // 最後一個也演完離開了
+  if (first?.still) noise.rest(); // 石頭不會再出聲，不要佔著喇叭
   const { mood } = patience;
   for (const seat of seats.values()) {
     const sound = seat.update(delta, seat === first ? mood : PEEKING);
