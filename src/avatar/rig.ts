@@ -4,7 +4,7 @@ import type { Object3D, Quaternion, Vector3 } from 'three';
 /** 骨頭名稱沿用 VRM 的標準人形骨架。 */
 export type BoneName = VRMHumanBoneName;
 
-export type Emotion = 'happy' | 'relaxed' | 'surprised';
+export type Emotion = 'happy' | 'relaxed' | 'surprised' | 'angry';
 export type Expression = Emotion | 'blink';
 
 /**
@@ -14,7 +14,7 @@ export type Expression = Emotion | 'blink';
 export interface Rig {
   /** 已經調成標準身高、雙腳著地，直接放進場景即可。 */
   readonly root: Object3D;
-  /** 頭大身體小的 Q 版比例，要用另一組動作和桌椅。 */
+  /** 頭大身體小的 Q 版比例；手舉不過頭頂，動作要調整。 */
   readonly chibi: boolean;
   /** 站立時從地面到頭頂（含頭髮）的高度。 */
   readonly height: number;
@@ -33,7 +33,7 @@ export interface Rig {
 /** 每呼叫一次就做出一個新角色；同一個工廠做的角色共用貼圖和身體。 */
 export type RigFactory = () => Promise<Rig>;
 
-/** 桌椅和鏡頭以這個身高（公尺）設計。 */
+/** 一般角色統一成這個身高（公尺）。 */
 export const STANDARD_HEIGHT = 1.6;
 /** Q 版角色的身高；和一般角色一樣高的話，頭會大得嚇人。 */
 const CHIBI_HEIGHT = 1;

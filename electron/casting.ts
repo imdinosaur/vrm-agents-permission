@@ -40,11 +40,13 @@ function parse(text: string, warn: Warn): Record<string, unknown> {
   return {};
 }
 
-/** 每次都重新讀，改完設定只要重新載入，不用重開程式。 */
-export function readCasting(project: string): Casting {
-  const settings = attempt(() => readFileSync(path.join(project, 'models.json'), 'utf8'), '{}');
+/** 每次都重新讀，改完設定只要重新載入，不用重開程式。everyone：不看設定，全部都用這個模型。 */
+export function readCasting(project: string, everyone?: string): Casting {
+  const settings = everyone
+    ? JSON.stringify(Object.fromEntries(SOURCES.map((source) => [source, everyone])))
+    : attempt(() => readFileSync(path.join(project, 'models.json'), 'utf8'), '{}');
   const files = attempt(() => readdirSync(path.join(project, 'models')), []);
-  return parseCasting(settings, files, (problem) => console.warn(`[models.json] ${problem}`));
+  return parseCasting(settings, files, (problem) => console.warn(`[${everyone ? '測試模式' : 'models.json'}] ${problem}`));
 }
 
 /** 檔案或資料夾不存在時用 otherwise。 */

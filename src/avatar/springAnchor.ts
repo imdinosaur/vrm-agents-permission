@@ -1,7 +1,7 @@
 import type { VRMSpringBoneJoint } from '@pixiv/three-vrm';
 import { Matrix4, Object3D } from 'three';
 
-/** 頭髮、裙子的慣性以場景為準；第一次是從載入的位置搬到椅子上，不該有慣性，才不會整片掀起來。 */
+/** 頭髮、裙子的慣性以場景為準；第一次是從載入的位置搬到螢幕下緣以下，不該有慣性，才不會整片掀起來。 */
 export class SpringAnchor {
   private readonly space = new Object3D();
   private before: Matrix4;

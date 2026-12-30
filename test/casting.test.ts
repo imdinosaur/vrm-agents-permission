@@ -55,6 +55,8 @@ it('從專案資料夾讀；設定檔和模型都沒有時用預設', () => {
     writeFileSync(path.join(project, 'models', 'avatar.vrm'), '');
     writeFileSync(path.join(project, 'models.json'), '{"antigravity":"avatar.vrm"}');
     expect(readCasting(project)).toEqual({ ...everyone, antigravity: 'avatar.vrm' });
+    // 測試模式指定模型時，不看設定檔
+    expect(readCasting(project, 'avatar.vrm')).toEqual({ claude: 'avatar.vrm', codex: 'avatar.vrm', antigravity: 'avatar.vrm' });
   } finally {
     rmSync(project, { recursive: true, force: true });
   }

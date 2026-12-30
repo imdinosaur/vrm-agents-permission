@@ -6,6 +6,7 @@
   "main": "electron/main.ts",
   "scripts": {
     "start": "vite build --logLevel warn && electron .",
+    "demo": "vite build --logLevel warn && electron . --demo",
     "typecheck": "tsc --noEmit",
     "test": "vitest run"
   },

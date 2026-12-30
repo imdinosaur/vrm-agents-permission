@@ -33,7 +33,7 @@ beforeEach(() => {
     catchMouse: (on) => calls.push(on ? '接住' : '穿透'),
     grab: () => calls.push('拿起'),
     release: () => calls.push('放開'),
-  });
+  }, () => calls.push('安靜'));
 });
 
 it('碰到角色才接住滑鼠，離開就穿透；沒有改變時不重複通知', () => {
@@ -72,6 +72,28 @@ it('按住拖走，拖到一半不會放掉滑鼠，放開才停', () => {
   expect(calls).toEqual(['接住', '拿起', '放開']);
   dragging.update(isDrawn);
   expect(calls.at(-1)).toBe('穿透');
+});
+
+it('佔滿螢幕時不能拖，點一下就請他安靜', () => {
+  dragging.big = true;
+  moveTo(150);
+  expect(surface.style.cursor).toBe('pointer');
+  press();
+  expect(calls).toEqual(['接住', '安靜']);
+});
+
+it('拖到一半變大時先放開', () => {
+  moveTo(150);
+  press();
+  dragging.big = true;
+  dragging.update(isDrawn);
+  expect(calls).toEqual(['接住', '拿起', '放開']);
+});
+
+it('離開時不再擋住滑鼠', () => {
+  moveTo(150);
+  dragging.stop();
+  expect(calls).toEqual(['接住', '穿透']);
 });
 
 it('右鍵，或沒有碰到角色時，不會拿起來', () => {

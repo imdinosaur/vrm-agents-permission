@@ -7,4 +7,5 @@ contextBridge.exposeInMainWorld('bridge', {
   catchMouse: (name, on) => ipcRenderer.send('catch-mouse', String(name), on === true),
   grab: (name) => ipcRenderer.send('grab', String(name)),
   release: (name) => ipcRenderer.send('release', String(name)),
+  expand: (name, on) => ipcRenderer.invoke('expand', String(name), on === true),
 });

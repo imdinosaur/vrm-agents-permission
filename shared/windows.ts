@@ -1,7 +1,7 @@
 /** 網頁和 Electron 兩邊都要知道的事。 */
 
-/** 每個角色的視窗大小（像素）；坐著的角色、桌椅和頭上的名牌剛好放得下。 */
-export const WINDOW = { width: 360, height: 400 } as const;
+/** 每個角色平常的視窗大小（像素）；探頭的角色和頭上的名牌剛好放得下。變大時會佔滿整個螢幕。 */
+export const WINDOW = { width: 340, height: 320 } as const;
 
 /** 視窗的名稱：第幾個位子，加上流水號；同一個位子的人換掉時，舊的視窗可能還在淡出。 */
 export const windowName = (slot: number, serial: number): string => `deskmate-${slot}-${serial}`;

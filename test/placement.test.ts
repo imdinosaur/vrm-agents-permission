@@ -2,7 +2,7 @@ import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { freeSpot, settle, standingY } from '../electron/placement';
+import { floorY, freeSpot, settle } from '../electron/placement';
 import { readSpots, writeSpots } from '../electron/rememberedSpots';
 import { slotOf, WINDOW, windowName } from '../shared/windows';
 
@@ -34,7 +34,7 @@ describe('新來的站在哪裡', () => {
     expect(Math.min(...columns)).toBeGreaterThanOrEqual(0);
   });
 
-  it('先補中間空出來的；被拖到上面的人不佔工作列上的位置', () => {
+  it('先補中間空出來的；在上面另一個螢幕的人不佔位置', () => {
     const first = freeSpot(MAIN, []);
     const second = freeSpot(MAIN, [first]);
     const third = freeSpot(MAIN, [first, second]);
@@ -50,24 +50,19 @@ describe('新來的站在哪裡', () => {
 });
 
 describe('放開之後', () => {
-  it('留在放開的地方', () => {
-    expect(settle({ x: 700, y: 300 }, MAIN)).toEqual({ x: 700, y: 300 });
-    expect(settle({ x: -1500, y: 300 }, LEFT)).toEqual({ x: -1500, y: 300 });
+  it('左右留在放開的地方，上下永遠貼齊工作列上緣', () => {
+    expect(settle({ x: 700, y: 300 }, MAIN)).toEqual({ x: 700, y: FLOOR });
+    expect(settle({ x: -1500, y: 300 }, LEFT)).toEqual({ x: -1500, y: FLOOR });
   });
 
   it('不會跑到螢幕外面', () => {
-    expect(settle({ x: -200, y: -90 }, MAIN)).toEqual({ x: 0, y: 0 });
+    expect(settle({ x: -200, y: -90 }, MAIN)).toEqual({ x: 0, y: FLOOR });
     expect(settle({ x: 5000, y: 5000 }, MAIN)).toEqual({ x: 1920 - WINDOW.width, y: FLOOR });
   });
 
-  it('靠近工作列時站上去', () => {
-    expect(settle({ x: 700, y: FLOOR - 20 }, MAIN)).toEqual({ x: 700, y: FLOOR });
-  });
-
-  it('站著的人跟著工作列移動，放在半空的人留在原地', () => {
+  it('工作列移動時跟著走', () => {
     const taller = { ...MAIN, height: 1080 }; // 工作列移到別的地方，下面多出 40 像素
-    expect(settle({ x: 700, y: FLOOR }, taller, true).y).toBe(standingY(taller));
-    expect(settle({ x: 700, y: 300 }, taller, false).y).toBe(300);
+    expect(settle({ x: 700, y: FLOOR }, taller)).toEqual({ x: 700, y: floorY(taller) });
   });
 
   it('螢幕比視窗還小時，至少看得到左上角', () => {

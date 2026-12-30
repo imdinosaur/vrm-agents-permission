@@ -1,7 +1,7 @@
 /** 每個角色一個小視窗。由網頁用 window.open 打開、在上面畫圖；這裡決定放在哪裡、接不接滑鼠。 */
 import { type BrowserWindow, type BrowserWindowConstructorOptions, type Point, type Rectangle, screen } from 'electron';
 import { slotOf, WINDOW } from '../shared/windows.ts';
-import { freeSpot, settle, standingY } from './placement.ts';
+import { freeSpot, settle } from './placement.ts';
 import { readSpots, type Spots, writeSpots } from './rememberedSpots.ts';
 
 /** 拖曳時每隔多久跟上滑鼠（毫秒）。 */
@@ -24,8 +24,8 @@ interface Deskmate {
   readonly slot: number;
   /** 該待的地方；螢幕暫時變小或拔掉時會先移開，恢復之後再回來。 */
   spot: Point;
-  /** 站在工作列上，工作列移動時要跟著走。 */
-  standing: boolean;
+  /** 佔滿整個螢幕（工作列除外，才點得到系統匣的圖示）。 */
+  big: boolean;
   /** 正跟著滑鼠走。 */
   following?: ReturnType<typeof setInterval>;
 }
@@ -62,6 +62,7 @@ export class DeskmateWindows {
     ipc.on('catch-mouse', (_event, name: unknown, on: unknown) => this.withNamed(name, (mate) => this.catchMouse(mate, on === true)));
     ipc.on('grab', (_event, name: unknown) => this.withNamed(name, (mate) => this.grab(mate)));
     ipc.on('release', (_event, name: unknown) => this.withNamed(name, (mate) => this.release(mate)));
+    ipc.handle('expand', (_event, name: unknown, on: unknown) => this.expand(name, on === true));
     // 換解析度、移動工作列、接上或拔掉螢幕。
     const rearrange = () => this.all.forEach((mate) => this.goHome(mate));
     screen.on('display-metrics-changed', rearrange);
@@ -87,7 +88,7 @@ export class DeskmateWindows {
     // 同一個位子的上一個人可能還在淡出，不用讓他。
     const others = [...this.all.values()].filter((mate) => mate.slot !== slot).map(({ spot }) => spot);
     const spot = this.spots.get(slot) ?? freeSpot(screen.getPrimaryDisplay().workArea, others);
-    const mate: Deskmate = { window, slot, spot, standing: spot.y === standingY(areaNear(spot)) };
+    const mate: Deskmate = { window, slot, spot, big: false };
     this.all.set(name, mate);
     window.once('closed', () => {
       clearInterval(mate.following);
@@ -112,13 +113,15 @@ export class DeskmateWindows {
   }
 
   private grab(mate: Deskmate): void {
+    if (mate.big) return;
     this.release(mate);
     const start = screen.getCursorScreenPoint();
     const { x, y } = positionOf(mate.window);
     mate.window.moveTop(); // 拿在手上的在其他角色前面
     mate.following = setInterval(() => {
       const cursor = screen.getCursorScreenPoint();
-      this.move(mate, { x: x + cursor.x - start.x, y: y + cursor.y - start.y });
+      const at = { x: x + cursor.x - start.x, y: y + cursor.y - start.y };
+      this.move(mate, settle(at, areaNear(at))); // 只沿著螢幕下緣走；滑鼠到了另一個螢幕才跟過去
     }, FOLLOW_MS);
   }
 
@@ -126,17 +129,31 @@ export class DeskmateWindows {
     if (mate.following === undefined) return;
     clearInterval(mate.following);
     mate.following = undefined;
-    const at = positionOf(mate.window);
-    const area = areaNear(at);
-    mate.spot = settle(at, area);
-    mate.standing = mate.spot.y === standingY(area);
+    mate.spot = positionOf(mate.window);
     this.spots = new Map(this.spots).set(mate.slot, mate.spot);
     writeSpots(this.spotsFile, this.spots);
     this.goHome(mate);
   }
 
+  /** 變大或變回來；回傳平常的位置（身體中心）在新視窗的哪裡，網頁才能從原地開始變大。 */
+  private expand(name: unknown, on: boolean): number {
+    let center = WINDOW.width / 2;
+    this.withNamed(name, (mate) => {
+      this.release(mate);
+      mate.big = on;
+      this.goHome(mate);
+      if (!on) return;
+      mate.window.moveTop();
+      const area = areaNear(mate.spot);
+      center += settle(mate.spot, area).x - area.x;
+    });
+    return center;
+  }
+
   private goHome(mate: Deskmate): void {
-    this.move(mate, settle(mate.spot, areaNear(mate.spot), mate.standing));
+    const area = areaNear(mate.spot);
+    if (mate.big) mate.window.setBounds(area);
+    else this.move(mate, settle(mate.spot, area));
   }
 
   /** 大小也一起指定：只移動位置的話，螢幕有縮放時視窗會越拖越大。 */

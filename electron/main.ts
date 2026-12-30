@@ -1,13 +1,18 @@
 /** 有 session 等你授權時，桌面上才會出現角色。看不見的網頁負責畫圖，每個角色各有一個透明的小視窗。 */
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { app, BrowserWindow, Menu, net, protocol, Tray } from 'electron';
+import { app, BrowserWindow, Menu, type MenuItemConstructorOptions, net, protocol, Tray } from 'electron';
 import { readCasting } from './casting.ts';
+import { DemoSessions } from './demo.ts';
 import { DeskmateWindows } from './deskmateWindows.ts';
 import { fileFor } from './pageFiles.ts';
-import { SessionReader, SESSIONS_FOLDER } from './sessions.ts';
+import { SessionReader, type Sessions, SESSIONS_FOLDER } from './sessions.ts';
 
-const NAME = 'VRM 授權提醒';
+/** 用 npm run demo 開的：假裝有 session 在等你授權。 */
+const DEMO = process.argv.includes('--demo');
+/** 測試模式後面可以接模型的檔名，不用改 models.json 就能看別的模型。 */
+const DEMO_MODEL = DEMO ? process.argv[process.argv.indexOf('--demo') + 1] : undefined;
+const NAME = DEMO ? 'VRM 授權提醒（測試模式）' : 'VRM 授權提醒';
 const PROJECT = path.dirname(import.meta.dirname);
 /** 每隔多久看一次 session 的狀態（毫秒）；只是讀幾個小檔案，幾乎不耗電。 */
 const LOOK_MS = 300;
@@ -19,7 +24,7 @@ let tray: Tray | null = null;
 function servePage(): void {
   protocol.handle('app', async ({ url }) => {
     const { pathname } = new URL(url);
-    if (pathname === '/models/') return Response.json(readCasting(PROJECT));
+    if (pathname === '/models/') return Response.json(readCasting(PROJECT, DEMO_MODEL));
     const file = fileFor(pathname, PROJECT);
     const missing = () => new Response('找不到檔案', { status: 404 });
     return file === null ? missing() : net.fetch(pathToFileURL(file).href).catch(missing);
@@ -29,8 +34,11 @@ function servePage(): void {
 function createPage(): BrowserWindow {
   const page = new BrowserWindow({
     show: false,
-    // 看不見的網頁平常會被放慢，但所有角色都是它畫的。
-    webPreferences: { preload: path.join(import.meta.dirname, 'preload.cjs'), backgroundThrottling: false },
+    webPreferences: {
+      preload: path.join(import.meta.dirname, 'preload.cjs'),
+      backgroundThrottling: false, // 看不見的網頁平常會被放慢，但所有角色都是它畫的
+      autoplayPolicy: 'no-user-gesture-required', // 沒有人點過這個網頁，也要能發出聲音
+    },
   });
   const { webContents } = page;
   // 只能重新載入自己，不能換成別的網頁。
@@ -48,12 +56,15 @@ function createPage(): BrowserWindow {
   return page;
 }
 
-function addTray(page: BrowserWindow, deskmates: DeskmateWindows): Tray {
+/** extra：放在選單最上面的項目。 */
+function addTray(page: BrowserWindow, deskmates: DeskmateWindows, extra: MenuItemConstructorOptions[]): Tray {
   const icon = new Tray(path.join(import.meta.dirname, 'icon.png'));
   icon.setToolTip(NAME);
   icon.setContextMenu(
     Menu.buildFromTemplate([
+      ...extra,
       { label: '暫時不要出現', type: 'checkbox', click: ({ checked }) => deskmates.show(!checked) },
+      { label: '靜音', type: 'checkbox', click: ({ checked }) => page.webContents.setAudioMuted(checked) },
       { label: '重新載入', click: () => page.reload() },
       { type: 'separator' },
       { label: '結束', click: () => app.quit() },
@@ -63,8 +74,7 @@ function addTray(page: BrowserWindow, deskmates: DeskmateWindows): Tray {
 }
 
 /** 誰在等你有變化時，告訴網頁。 */
-function watchSessions(page: BrowserWindow, icon: Tray): void {
-  const reader = new SessionReader(SESSIONS_FOLDER);
+function watchSessions(page: BrowserWindow, icon: Tray, reader: { read(): Sessions }): void {
   let waiting = '';
   let tip = '';
   const look = (always = false) => {
@@ -83,18 +93,35 @@ function watchSessions(page: BrowserWindow, icon: Tray): void {
   setInterval(() => look(), LOOK_MS);
 }
 
+/** 一開始就觸發一個，其他的用系統匣的選單控制。 */
+function startDemo(): { readonly sessions: DemoSessions; readonly menu: MenuItemConstructorOptions[] } {
+  const sessions = new DemoSessions();
+  sessions.ask();
+  console.log('測試模式：角色會假裝有人在等你授權。在系統匣的圖示按右鍵，可以再觸發一個、模擬回覆或結束。');
+  return {
+    sessions,
+    menu: [
+      { label: '再觸發一個', click: () => sessions.ask() },
+      { label: '模擬回覆（等最久的離開）', click: () => sessions.answer() },
+      { type: 'separator' },
+    ],
+  };
+}
+
 async function start(): Promise<void> {
   servePage();
   const page = createPage();
   const deskmates = new DeskmateWindows(page, path.join(app.getPath('userData'), 'positions.json'));
-  tray = addTray(page, deskmates);
+  const demo = DEMO ? startDemo() : null;
+  tray = addTray(page, deskmates, demo?.menu ?? []);
   app.on('before-quit', () => tray?.destroy()); // 不然圖示會留到滑鼠移過去才消失
-  watchSessions(page, tray);
+  watchSessions(page, tray, demo?.sessions ?? new SessionReader(SESSIONS_FOLDER));
   await page.loadURL('app://page/index.html');
 }
 
 // 還沒打包的 Electron 程式預設共用一個資料夾，會被當成別的專案已經開著。
-app.setPath('userData', path.join(app.getPath('appData'), 'vrm-agents-permission'));
+// 測試模式再分開，平常的開著時也能測試，拖曳時也不會改到平常記住的位置。
+app.setPath('userData', path.join(app.getPath('appData'), DEMO ? 'vrm-agents-permission-demo' : 'vrm-agents-permission'));
 protocol.registerSchemesAsPrivileged([{ scheme: 'app', privileges: { standard: true, secure: true, supportFetchAPI: true } }]);
 if (app.requestSingleInstanceLock()) {
   // 不能在最外層 await：Electron 要等這個檔案執行完才會準備好，會變成互相等。

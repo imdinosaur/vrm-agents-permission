@@ -7,6 +7,7 @@ interface Bridge {
   catchMouse(name: string, on: boolean): void;
   grab(name: string): void;
   release(name: string): void;
+  expand(name: string, on: boolean): Promise<number>;
 }
 
 declare global {
@@ -22,10 +23,17 @@ export interface DesktopWindow {
   /** 開始跟著滑鼠走，直到放開。 */
   grab(): void;
   release(): void;
+  /** true = 變成佔滿螢幕；false = 變回平常的大小。回傳平常的位置在新視窗的哪裡（像素，從左邊算起）。 */
+  expand(on: boolean): Promise<number>;
 }
 
 /** 指定名稱的那個視窗。 */
 export function desktopWindow(name: string): DesktopWindow {
   const { bridge } = window;
-  return { catchMouse: (on) => bridge.catchMouse(name, on), grab: () => bridge.grab(name), release: () => bridge.release(name) };
+  return {
+    catchMouse: (on) => bridge.catchMouse(name, on),
+    grab: () => bridge.grab(name),
+    release: () => bridge.release(name),
+    expand: (on) => bridge.expand(name, on),
+  };
 }

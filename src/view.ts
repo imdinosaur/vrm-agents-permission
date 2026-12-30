@@ -1,41 +1,68 @@
-import { Box3, MathUtils, type PerspectiveCamera, Vector3 } from 'three';
+import { MathUtils, type PerspectiveCamera } from 'three';
+import type { Bust } from './avatar/bust';
 
-/** 頭頂上方留給名牌的空間（公尺）。 */
-const TAG_ROOM = 0.5;
-/** 畫面邊緣的留白。 */
-const MARGIN = 0.88;
-/** 從角色看向鏡頭的方向：稍微從側面、從上面看。 */
-const DIRECTION = new Vector3(0.34, 0.22, 0.9).normalize();
-
-interface Size {
+export interface Size {
   readonly width: number;
   readonly height: number;
 }
 
-/** 坐在原點的人和桌椅佔用空間的八個角。 */
-const corners = (topHeight: number): Vector3[] =>
-  [-0.62, 0.62].flatMap((x) => [0, topHeight + TAG_ROOM].flatMap((y) => [-0.35, 0.95].map((z) => new Vector3(x, y, z))));
+/** 平常探頭時，頭在畫面上多高（像素）。 */
+const HEAD_PIXELS = 170;
+/** 佔滿螢幕時，露出來的部分佔畫面高度多少；剩下的留給名牌。 */
+const FILL = 0.94;
+/** 螢幕下緣切在脖子下面多遠，以頭的高度為 1：探頭時剛好露出肩膀，變大時露出更多，才看得到手。 */
+const CUT = { peek: 0.2, half: 0.42 } as const;
+/** 鏡頭離上半身多遠，以頭的高度為 1；近一點，伸過來的手才會變大。 */
+const HALF_DISTANCE = 5.5;
+/** 看全身時退遠一點，以身高為 1；太近的話腳會像從頭頂往下看。 */
+const WHOLE_DISTANCE = 3;
+/** 看全身時腳底下留的空間，以身高為 1；鞋尖比較靠近鏡頭，看起來會低一點。 */
+const UNDER_FEET = 0.025;
 
-/** 讓角色和桌椅剛好放滿畫面，桌腳貼齊下緣。topHeight：頭頂最高到哪裡；footprint：桌椅的範圍。 */
-export function aimAtSeat(camera: PerspectiveCamera, { width, height }: Size, topHeight: number, { min, max }: Box3): void {
-  camera.aspect = width / height;
-  const points = corners(topHeight);
-  const target = new Box3().setFromPoints(points).getCenter(new Vector3());
-  const right = new Vector3(0, 1, 0).cross(DIRECTION).normalize();
-  const up = DIRECTION.clone().cross(right);
-  const tanY = Math.tan(MathUtils.degToRad(camera.fov) / 2) * MARGIN;
-  const tanX = tanY * camera.aspect;
-  // 每個角都要在畫面裡：|橫向偏移| ≤ 到鏡頭的深度 × tan。
-  const distances = points.map((point) => {
-    const offset = point.sub(target);
-    return Math.max(Math.abs(offset.dot(right)) / tanX, Math.abs(offset.dot(up)) / tanY) + offset.dot(DIRECTION);
-  });
-  camera.position.copy(target).addScaledVector(DIRECTION, Math.max(...distances));
-  camera.lookAt(target);
-  camera.clearViewOffset(); // 會順便更新投影
+/** 要露出多少：探頭、上半身，或整個人。 */
+export type Shot = 'peek' | 'half' | 'whole';
+
+/** 角色在視窗裡多大、在哪裡。 */
+export interface Framing {
+  /** 一公尺是幾個像素。 */
+  readonly scale: number;
+  /** 身體中心在視窗的哪裡（像素，從左邊算起）。 */
+  readonly x: number;
+  /** 視窗下緣切在角色的哪個高度（公尺）。 */
+  readonly cut: number;
+  /** 鏡頭的高度和距離（公尺）。 */
+  readonly eyes: number;
+  readonly distance: number;
+}
+
+/** home：平常大小時身體中心的位置；growth：0 是平常的大小，1 是佔滿螢幕。 */
+export function framingOf({ neck, top, head }: Bust, { width, height }: Size, home: number, shot: Shot, growth: number): Framing {
+  const whole = shot === 'whole';
+  const cut = whole ? -top * UNDER_FEET : neck - head * CUT[shot];
+  // 以露出來的部分在畫面上多高來算，上半身和全身輪流出現時，才會每次都比上次大。
+  const small = (HEAD_PIXELS / head) * (top - neck + head * CUT[shot === 'peek' ? 'peek' : 'half']);
+  const full = Math.max(small, height * FILL);
+  return {
+    scale: (small * (full / small) ** growth) / (top - cut), // 每一級放大的倍數一樣
+    x: MathUtils.lerp(home, width / 2, MathUtils.smoothstep(growth, 0, 1)),
+    cut,
+    eyes: whole ? top / 2 : neck + head * 0.4,
+    distance: whole ? top * WHOLE_DISTANCE : head * HALF_DISTANCE,
+  };
+}
+
+/** 完全躲到下緣以下要往下移多少公尺；多一點，才不會露出呆毛或跳起來的頭頂。 */
+export const hidingDepth = ({ top, head }: Bust, { cut }: Framing): number => top - cut + head * 0.35;
+
+/** 從正前方平視，螢幕下緣才會像桌子的邊一樣平平地切過身體。 */
+export function aim(camera: PerspectiveCamera, { width, height }: Size, { scale, x, cut, eyes, distance }: Framing): void {
+  camera.aspect = 1;
+  camera.position.set(0, eyes, distance);
+  camera.lookAt(0, eyes, 0);
+  // 先假設畫面是一個以鏡頭為中心的正方形，再從裡面切出視窗的範圍。
+  const full = 2 * distance * Math.tan(MathUtils.degToRad(camera.fov) / 2) * scale;
+  const left = full / 2 - x;
+  const topEdge = full / 2 + (eyes - cut) * scale - height;
+  camera.setViewOffset(full, full, left, topEdge, width, height);
   camera.updateMatrixWorld();
-  // 四周都有留白；把整個畫面往下移，最低的桌腳才會剛好站在工作列上。
-  const feet = [min.x, max.x].flatMap((x) => [min.z, max.z].map((z) => new Vector3(x, 0, z).project(camera).y));
-  const gap = MathUtils.inverseLerp(-1, 1, Math.min(...feet)) * height;
-  camera.setViewOffset(width, height, 0, -gap, width, height);
 }

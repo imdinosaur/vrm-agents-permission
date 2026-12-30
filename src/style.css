@@ -37,10 +37,15 @@ canvas {
   background: #b3261e;
   text-align: center;
   translate: -50% -100%;
+  transform-origin: 50% 100%; /* 變大時往上長，不會蓋住臉 */
 }
 .tag > * {
   overflow: hidden;
   text-overflow: ellipsis;
+}
+.tag small {
+  opacity: 0.85;
+  font-size: 11px;
 }
 .note {
   top: 4px;

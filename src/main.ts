@@ -1,25 +1,31 @@
 /** 有 session 等你授權時才出現的角色，全部由這個看不見的網頁來畫。 */
 import type { Waiting } from '../shared/windows';
 import { blocks, modelPicker } from './models';
+import { Noise } from './noise';
 import { createPainter } from './painter';
+import { Patience, PEEKING } from './patience';
 import { Seat } from './seat';
 import { type Seating, seatWaiting } from './seating';
 
 /** 畫得慢一點比較省電。 */
 const FRAME_MS = 1000 / 30;
+/** 剛開始變大時的音量；佔滿螢幕時是 1。 */
+const FIRST_VOLUME = 0.3;
 
 const painter = createPainter({
   onLost: () => console.warn('顯示卡中斷了繪圖，恢復後會自動重新載入'),
   reload: () => location.reload(),
 });
 const modelFor = modelPicker(painter.upload);
+const patience = new Patience();
+const noise = new Noise();
 
 let seating: Seating = new Map();
 const seats = new Map<number, Seat>();
 let drawing: ReturnType<typeof setInterval> | undefined;
 
 function open(slot: number, session: Waiting): Seat {
-  const seat = new Seat(slot, painter);
+  const seat = new Seat(slot, painter, () => patience.calm());
   modelFor(session.source)
     .catch((error: unknown) => {
       console.error('模型載入失敗，改用方塊人', error);
@@ -38,6 +44,7 @@ function close(slot: number): void {
 window.bridge.onWaiting((waiting) => {
   const before = seating;
   seating = seatWaiting(before, waiting);
+  if ([...before.values()].some(({ id }) => !waiting.some((session) => session.id === id))) patience.answered();
   // 換了人就換一個角色；視窗被別的程式關掉時，重新打開。
   for (const [slot, seat] of seats) if (seat.closed || seating.get(slot)?.id !== before.get(slot)?.id) close(slot);
   const missing = waiting.length - seating.size;
@@ -55,6 +62,9 @@ function draw(): void {
   if (seats.size === 0) {
     clearInterval(drawing);
     drawing = undefined;
+    patience.reset();
+    painter.rest();
+    noise.rest();
     return;
   }
   let last = performance.now();
@@ -62,6 +72,17 @@ function draw(): void {
     const now = performance.now();
     const delta = Math.min((now - last) / 1000, 0.1);
     last = now;
-    for (const seat of seats.values()) seat.update(delta);
+    play(delta);
   }, FRAME_MS);
+}
+
+/** 等最久的那個負責變大和發出聲音，其他人繼續探頭；全部一起吵的話，什麼都看不到。 */
+function play(delta: number): void {
+  const [first] = seats.values(); // Map 照加入的順序排，第一個就是等最久的
+  if (first?.visible) patience.update(delta);
+  const { mood } = patience;
+  for (const seat of seats.values()) {
+    const sound = seat.update(delta, seat === first ? mood : PEEKING);
+    if (sound) noise.play(sound, FIRST_VOLUME + (1 - FIRST_VOLUME) * mood.growth);
+  }
 }

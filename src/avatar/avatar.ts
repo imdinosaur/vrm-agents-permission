@@ -1,9 +1,10 @@
 import { MathUtils, type Object3D, type Quaternion, Vector3 } from 'three';
-import { type Pose, toQuaternion } from './calling';
-import { type Fit, fitFor, type Proportions } from './fit';
-import type { BoneName, Rig } from './rig';
+import { type Bust, bustOf } from './bust';
+import { legBones, type Pose, toQuaternion } from './calling';
+import type { BoneName, Emotion, Rig } from './rig';
 
 const BLINK_SECONDS = 0.16;
+const EMOTIONS: readonly Emotion[] = ['happy', 'relaxed', 'surprised', 'angry'];
 /** 轉頭看你的最大角度，再多脖子會不自然。 */
 const MAX_LOOK_YAW = 1.1;
 /** 轉頭的角度由這幾根骨頭分攤。 */
@@ -16,44 +17,35 @@ const REQUIRED_BONES: readonly BoneName[] = [
   'leftHand',
   'leftUpperLeg',
   'leftLowerLeg',
+  'leftFoot',
 ];
+const STRAIGHT = { bend: 0, toes: 0 } as const;
 
-/** 坐在原點、面向 +Z，一直叫你過來的角色。 */
+/** 站在原點、面向 +Z 的角色。 */
 export class Avatar {
-  private readonly fit: Fit;
-  /** 站立時骨盆的高度；動作裡的 lift 以它為單位。 */
-  private readonly standingHips: number;
-  private readonly expressions = { happy: 0, relaxed: 0, surprised: 0 };
+  readonly bust: Bust;
+  private readonly emotions = new Map<Emotion, number>();
   private nextBlink = 1 + Math.random() * 3;
-  /** 平滑後的「比坐著時高多少」，名牌才不會跟著每一下跳動。 */
-  private rise: number | null = null;
+  /** 現在比站好時高多少公尺。 */
+  private lifted = 0;
 
-  /** seconds：從動作的第幾秒開始演，讓幾個角色不會整齊劃一。 */
-  constructor(
-    readonly rig: Rig,
-    private seconds = 0,
-  ) {
+  constructor(readonly rig: Rig) {
     const missing = REQUIRED_BONES.filter((bone) => !rig.has(bone));
     if (missing.length > 0) throw new Error(`模型缺少必要的骨頭：${missing.join('、')}`);
-    this.standingHips = rig.positionOf('hips').y;
-    this.fit = fitFor(rig);
+    this.bust = bustOf(rig);
   }
 
-  get proportions(): Proportions {
-    return this.fit.proportions;
+  /** 頭頂現在的高度，名牌要跟著。 */
+  get topNow(): number {
+    return this.bust.top + this.lifted;
   }
 
-  /** 名牌目前該在的高度；站在椅子上時比較高。 */
-  get labelHeight(): number {
-    return this.proportions.labelHeight + (this.rise ?? 0);
-  }
-
-  update(delta: number, camera: Object3D): void {
-    this.seconds += delta;
-    const pose = this.fit.calling(this.seconds);
-    const lift = pose.lift * this.standingHips;
-    this.rise = MathUtils.damp(this.rise ?? lift, lift, 5, delta);
-    this.rig.pose(this.facing(pose, camera), this.fit.seatDrop - lift);
+  /** lowered：整個人往下移多少公尺，躲到螢幕下緣以下。 */
+  update(delta: number, camera: Object3D, pose: Pose, lowered: number): void {
+    const { bend } = pose.legs ?? STRAIGHT;
+    const shortened = (1 - Math.cos(bend)) * this.bust.leg; // 膝蓋彎的時候身體降低，腳才會留在地上
+    this.lifted = pose.lift * this.bust.head - shortened - lowered;
+    this.rig.pose(this.facing(pose, camera), -this.lifted);
     this.applyFace(pose, delta);
     this.rig.lookAt(camera);
     this.rig.update(delta);
@@ -63,23 +55,29 @@ export class Avatar {
     this.rig.dispose();
   }
 
-  /** 姿勢加上轉頭看鏡頭。 */
-  private facing({ bones }: Pose, camera: Object3D): Map<BoneName, Quaternion> {
+  /** 姿勢加上腿，和轉頭看鏡頭。 */
+  private facing({ bones, legs = STRAIGHT }: Pose, camera: Object3D): Map<BoneName, Quaternion> {
     const { x, z } = camera.getWorldPosition(new Vector3());
     const yaw = MathUtils.clamp(Math.atan2(x, z), -MAX_LOOK_YAW, MAX_LOOK_YAW);
-    const turned = { neck: [0, 0, 0] as const, ...bones };
-    return new Map(
+    // 每個動作都要寫到所有用過的骨頭，上一個動作的角度才不會留著。
+    const turned = { hips: [0, 0, 0] as const, neck: [0, 0, 0] as const, ...bones, ...legBones(legs) };
+    const rotations = new Map(
       Object.entries(turned).map(([name, [x, y, z]]) => {
         const bone = name as BoneName;
         return [bone, toQuaternion([x, y + yaw * (LOOK_SHARE[bone] ?? 0), z])];
       }),
     );
+    // 腿接在骨盆上；把骨盆的歪斜抵銷掉，身體搖晃時腳才會踩在原地。
+    const upright = rotations.get('hips')!.clone().invert();
+    for (const thigh of ['leftUpperLeg', 'rightUpperLeg'] as const) rotations.get(thigh)!.premultiply(upright);
+    return rotations;
   }
 
   private applyFace({ expressions }: Pose, delta: number): void {
-    for (const name of ['happy', 'relaxed', 'surprised'] as const) {
-      this.expressions[name] = MathUtils.damp(this.expressions[name], expressions[name] ?? 0, 6, delta);
-      this.rig.express(name, this.expressions[name]);
+    for (const name of EMOTIONS) {
+      const weight = MathUtils.damp(this.emotions.get(name) ?? 0, expressions[name] ?? 0, 6, delta);
+      this.emotions.set(name, weight);
+      this.rig.express(name, weight);
     }
     this.nextBlink -= delta;
     const progress = -this.nextBlink / BLINK_SECONDS;
