@@ -32,6 +32,7 @@ canvas {
 /* left、top 是名牌下緣的中央。 */
 .tag {
   display: grid;
+  width: max-content; /* 靠近螢幕右緣時才不會被擠窄，字被切掉 */
   max-width: 220px;
   padding: 4px 10px;
   background: #b3261e;

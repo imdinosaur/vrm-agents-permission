@@ -111,7 +111,7 @@ export class Seat {
     this.scene.add(avatar.rig.root);
     this.avatar = avatar;
     for (let time = 0; time < WARM_UP; time += WARM_UP_STEP) this.pose(avatar, WARM_UP_STEP);
-    this.trail = new Trail(avatar, this.scene, (object) => this.painter.prepare(object, this.scene, this.camera));
+    this.trail = new Trail(avatar, this.scene, this.camera, (object) => this.painter.prepare(object, this.scene, this.camera));
     this.view.document.body.classList.add('here');
   }
 

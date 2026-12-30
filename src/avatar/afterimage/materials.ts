@@ -1,5 +1,5 @@
 /** 殘影的著色程式：只剩一種色調，像賽璐珞動畫一樣分成亮、暗兩塊，邊緣有一圈深色的線。 */
-import { BackSide, Color, type IUniform, type Material, type Mesh, ShaderMaterial, type Side, type Texture } from 'three';
+import { BackSide, Color, type IUniform, type Material, Matrix4, type Mesh, ShaderMaterial, type Side, type Texture } from 'three';
 
 /** 亮的地方和線條的顏色，從藍到綠；剛留下的在最前面，越舊越後面。 */
 const PALETTE = [
@@ -20,6 +20,8 @@ const VERTEX = /* glsl */ `
   #include <common>
   #include <morphtarget_pars_vertex>
   #include <skinning_pars_vertex>
+  uniform mat4 eye;
+  uniform mat4 lens;
   uniform float aside;
   uniform float seconds;
   varying vec3 vFacing;
@@ -37,20 +39,20 @@ const VERTEX = /* glsl */ `
     #include <skinning_vertex>
     vec4 world = modelMatrix * vec4( transformed, 1.0 );
     world.x += aside;
-    vec4 seen = viewMatrix * world;
+    vec4 seen = eye * world;
     #ifdef OUTLINED
       seen.xyz += normalize( transformedNormal ) * - seen.z * ${LINE_WIDTH};
     #endif
     vToEye = - seen.xyz;
     vFacing = transformedNormal;
     vPicture = uv;
-    gl_Position = projectionMatrix * seen;
+    gl_Position = lens * seen;
     // 只改前後順序，畫出來的大小和位置不變。
     float back = ${BEHIND.all} + seconds * ${BEHIND.perSecond};
     #ifdef OUTLINED
       back += ${LINE_BEHIND};
     #endif
-    vec4 behind = projectionMatrix * ( seen - vec4( 0.0, 0.0, back, 0.0 ) );
+    vec4 behind = lens * ( seen - vec4( 0.0, 0.0, back, 0.0 ) );
     gl_Position.z = behind.z / behind.w * gl_Position.w;
   }`;
 
@@ -94,8 +96,11 @@ export interface GhostLook {
   age: number;
   /** 0 = 看不見，1 = 完整。 */
   strength: number;
-  /** 從留下的地方往右移了多遠（公尺）。 */
+  /** 放在本尊右邊多遠（公尺），往左是負的。 */
   aside: number;
+  /** 留下那一刻的鏡頭：在哪裡、看到多大的範圍。鏡頭會跟著本尊跑，不用當時的，殘影看起來就會跟著轉。 */
+  readonly eye: Matrix4;
+  readonly lens: Matrix4;
 }
 
 /** 原本材質裡用得到的東西。 */
@@ -119,7 +124,8 @@ function lookOf({ map = null, color, emissiveMap, emissive }: Painted): { readon
 }
 
 type GhostUniforms = Record<'paint' | 'ink' | 'tint', IUniform<Color>> &
-  Record<'strength' | 'aside' | 'seconds' | 'cutoff', IUniform<number>> & { picture: IUniform<Texture | null> };
+  Record<'strength' | 'aside' | 'seconds' | 'cutoff', IUniform<number>> &
+  Record<'eye' | 'lens', IUniform<Matrix4>> & { picture: IUniform<Texture | null> };
 
 /** 所有殘影共用一份材質，每個殘影要畫之前再換成自己的顏色。 */
 export class GhostMaterial extends ShaderMaterial {
@@ -140,6 +146,8 @@ export class GhostMaterial extends ShaderMaterial {
         paint: { value: new Color() },
         ink: { value: new Color() },
         strength: { value: 1 },
+        eye: { value: new Matrix4() },
+        lens: { value: new Matrix4() },
         aside: { value: 0 },
         seconds: { value: 0 },
         picture: { value: picture },
@@ -149,13 +157,15 @@ export class GhostMaterial extends ShaderMaterial {
     });
   }
 
-  wear({ age, strength, aside }: Readonly<GhostLook>): void {
+  wear({ age, strength, aside, eye, lens }: Readonly<GhostLook>): void {
     const place = Math.min(age / COOLING, 1) * (PALETTE.length - 1);
     const index = Math.min(Math.floor(place), PALETTE.length - 2);
     const [newer, older] = [PALETTE[index]!, PALETTE[index + 1]!];
     this.uniforms.paint.value.lerpColors(newer.paint, older.paint, place - index);
     this.uniforms.ink.value.lerpColors(newer.ink, older.ink, place - index);
     this.uniforms.strength.value = strength;
+    this.uniforms.eye.value.copy(eye);
+    this.uniforms.lens.value.copy(lens);
     this.uniforms.aside.value = aside;
     this.uniforms.seconds.value = age;
     this.uniformsNeedUpdate = true;

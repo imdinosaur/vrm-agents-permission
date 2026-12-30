@@ -1,5 +1,5 @@
-/** Sandevistan 殘影：一路留下定格的自己，從藍慢慢變綠；停止時從最早的開始一個接一個消失。取自 vrm-agents。 */
-import { Group, MathUtils, Mesh, type Object3D, ShaderMaterial, type Vector3 } from 'three';
+/** Sandevistan 殘影：一路留下定格的自己，在畫面上完全不動，只從藍慢慢變綠；停止時從最早的開始一個接一個消失。取自 vrm-agents。 */
+import { type Camera, Group, MathUtils, Mesh, type Object3D, ShaderMaterial, type Vector3 } from 'three';
 import type { Avatar } from '../avatar';
 import { Ghost, type GhostPart } from './ghost';
 import { ghostMaterials } from './materials';
@@ -13,20 +13,22 @@ const VANISH = { gap: 0.045, total: 0.4, fade: 0.12 } as const;
 const ON_ROAD = { interval: 0.1, spacing: { chibi: 0.55, normal: 0.8 } } as const;
 /** 本尊離開這麼遠，路上的殘影才開始出現、完全出現（公尺）。 */
 const APPEAR = { from: 0.05, full: 0.25 } as const;
-/** 待在原地時會被本尊擋住，所以輪流往左右散開：每隔幾秒一個、散開多久後淡掉。 */
-const SPREAD = { interval: 0.17, lasting: 0.95 } as const;
-/** 散得多遠，以頭的高度為 1；探頭時視窗很小，散太開會被切掉。 */
+/** 待在原地時會被本尊擋住，所以放在左右兩旁：每隔幾秒一個、多久後淡掉。 */
+const BESIDE = { interval: 0.17, lasting: 0.95 } as const;
+/** 照順序放在哪裡：從近到遠、左右輪流，1 是最遠的地方；放完一輪時，最早的剛好淡掉。 */
+const PLACES = [0.4, -0.4, 0.7, -0.7, 1, -1] as const;
+/** 最遠放在多遠，以頭的高度為 1；探頭時視窗很小，太遠會被切掉。 */
 const REACH = { near: 0.32, wide: 1.15 } as const;
 
-/** road：會跑過螢幕，殘影留在路上；near、wide：待在原地，殘影往兩旁散開一點、很多。 */
+/** road：會跑過螢幕，殘影留在路上；near、wide：待在原地，殘影放在兩旁比較近、比較遠的地方。 */
 export type TrailMode = 'road' | keyof typeof REACH;
 
 /** 留在場上的一個殘影。 */
 interface Left {
   readonly ghost: Ghost;
   readonly at: Vector3;
-  /** 要往右散開多遠（公尺），往左是負的；0 = 留在路上。 */
-  readonly reach: number;
+  /** 留在路上，要等本尊跑開才看得到。 */
+  readonly onRoad: boolean;
   /** 留下多久了（秒）。 */
   age: number;
   /** 再過幾秒開始消失；null = 先留著。 */
@@ -47,12 +49,14 @@ export class Trail {
   private left: readonly Left[] = [];
   private mode: TrailMode | null = null;
   private since = 0;
-  private side = 1;
+  /** 下一個放在 PLACES 的哪裡。 */
+  private next = 0;
 
   /** place：放殘影的地方，要在場景的原點。 */
   constructor(
     private readonly avatar: Avatar,
     place: Object3D,
+    private readonly camera: Camera,
     private readonly prepare: Prepare,
   ) {
     place.add(this.root);
@@ -68,6 +72,7 @@ export class Trail {
     this.clear();
     this.mode = mode;
     this.since = 0;
+    this.next = 0;
     this.warm();
   }
 
@@ -81,7 +86,7 @@ export class Trail {
     });
   }
 
-  /** 每個畫面呼叫一次，要在角色擺好姿勢之後。 */
+  /** 每個畫面呼叫一次，要在角色和鏡頭都擺好之後。 */
   update(delta: number): void {
     if (!this.mode && this.left.length === 0) return;
     const now = this.avatar.moved;
@@ -125,29 +130,25 @@ export class Trail {
   }
 
   /** 換一下樣子；已經看不見的回傳 false。 */
-  private isLeft({ ghost, at, reach, age, vanishing }: Left, now: Vector3): boolean {
+  private isLeft({ ghost, at, onRoad, age, vanishing }: Left, now: Vector3): boolean {
     const { look } = ghost;
     const remaining = vanishing === null ? 1 : MathUtils.clamp(1 + vanishing / VANISH.fade, 0, 1);
     look.age = age;
-    if (reach === 0) {
-      look.aside = 0;
-      look.strength = remaining * MathUtils.smoothstep(Math.abs(at.x - now.x), APPEAR.from, APPEAR.full);
-    } else {
-      const worn = Math.min(1, age / SPREAD.lasting);
-      look.aside = reach * (1 - (1 - worn) ** 2);
-      look.strength = remaining * (1 - worn * worn);
-    }
+    look.strength =
+      remaining *
+      (onRoad ? MathUtils.smoothstep(Math.abs(at.x - now.x), APPEAR.from, APPEAR.full) : 1 - Math.min(1, age / BESIDE.lasting) ** 2);
     ghost.show();
-    return remaining > 0 && (reach === 0 || age < SPREAD.lasting);
+    return remaining > 0 && (onRoad || age < BESIDE.lasting);
   }
 
   private leaveOne(mode: TrailMode, now: Vector3): void {
     const { avatar } = this;
     const last = this.left.at(-1);
-    if (mode === 'road') {
+    const onRoad = mode === 'road';
+    if (onRoad) {
       const spacing = ON_ROAD.spacing[avatar.rig.chibi ? 'chibi' : 'normal'];
       if (this.since < ON_ROAD.interval || (last && last.at.distanceTo(now) < spacing)) return;
-    } else if (this.since < SPREAD.interval) return;
+    } else if (this.since < BESIDE.interval) return;
     // 滿了就讓最早的先消失，空出來的下一次再用。
     const staying = this.left.filter(({ vanishing }) => vanishing === null);
     if (staying.length >= MOST) staying[0]!.vanishing = 0;
@@ -155,10 +156,8 @@ export class Trail {
     let ghost = this.ghosts.find((one) => !inUse.has(one));
     if (!ghost) this.ghosts.push((ghost = new Ghost(this.root, this.parts!)));
     this.since = 0;
-    this.side = -this.side;
     avatar.rig.root.updateWorldMatrix(true, true);
-    ghost.capture();
-    const reach = mode === 'road' ? 0 : this.side * avatar.bust.head * REACH[mode];
-    this.left = [...this.left, { ghost, at: now.clone(), reach, age: 0, vanishing: null }];
+    ghost.capture(this.camera, onRoad ? 0 : PLACES[this.next++ % PLACES.length]! * avatar.bust.head * REACH[mode]);
+    this.left = [...this.left, { ghost, at: now.clone(), onRoad, age: 0, vanishing: null }];
   }
 }

@@ -1,5 +1,5 @@
 /** 一個殘影：和本尊共用身體，但有自己的一份骨架，記下某一刻的姿勢後就不再動。 */
-import { type Material, Matrix4, Mesh, type Object3D, Skeleton, SkinnedMesh } from 'three';
+import { type Camera, type Material, Matrix4, Mesh, type Object3D, Skeleton, SkinnedMesh } from 'three';
 import { type GhostLook, GhostMaterial } from './materials';
 
 /** 本尊的一個網格，和它在殘影裡要用的材質。 */
@@ -31,7 +31,7 @@ class FrozenSkeleton extends Skeleton {
 }
 
 export class Ghost {
-  readonly look: GhostLook = { age: 0, strength: 0, aside: 0 };
+  readonly look: GhostLook = { age: 0, strength: 0, aside: 0, eye: new Matrix4(), lens: new Matrix4() };
   private readonly skeletons = new Map<Skeleton, FrozenSkeleton>();
   private readonly copies: readonly { readonly source: Mesh; readonly mesh: Mesh }[];
 
@@ -42,8 +42,11 @@ export class Ghost {
     this.show();
   }
 
-  /** 記下本尊現在的位置、姿勢和表情。本尊的矩陣要先算好。 */
-  capture(): void {
+  /** 記下本尊現在的位置、姿勢和表情，還有現在的鏡頭，之後在畫面上就不會動。本尊的矩陣要先算好。 */
+  capture(camera: Camera, aside: number): void {
+    this.look.eye.copy(camera.matrixWorldInverse);
+    this.look.lens.copy(camera.projectionMatrix);
+    this.look.aside = aside;
     for (const skeleton of this.skeletons.values()) skeleton.copy();
     for (const { source, mesh } of this.copies) {
       mesh.matrix.copy(source.matrixWorld);
