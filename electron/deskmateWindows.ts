@@ -1,6 +1,7 @@
 /** 每個角色一個小視窗。由網頁用 window.open 打開、在上面畫圖；這裡決定放在哪裡、接不接滑鼠。 */
 import { type BrowserWindow, type BrowserWindowConstructorOptions, type Point, type Rectangle, screen } from 'electron';
 import { slotOf, WINDOW } from '../shared/windows.ts';
+import { macLooks, showOverFullScreen } from './mac.ts';
 import { freeSpot, settle } from './placement.ts';
 import { readSpots, type Spots, writeSpots } from './rememberedSpots.ts';
 
@@ -17,6 +18,7 @@ const LOOKS: BrowserWindowConstructorOptions = {
   skipTaskbar: true,
   focusable: false, // 不搶走正在打字的視窗
   show: false,
+  ...macLooks(),
 };
 
 interface Deskmate {
@@ -97,6 +99,7 @@ export class DeskmateWindows {
     // 角色的視窗只用來顯示，不能再開別的網頁。
     window.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
     window.webContents.on('will-navigate', (event) => event.preventDefault());
+    showOverFullScreen(window);
     this.catchMouse(mate, false);
     this.goHome(mate);
     if (this.shown) window.showInactive();

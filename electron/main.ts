@@ -1,10 +1,12 @@
 /** 有 session 等你授權時，桌面上才會出現角色。看不見的網頁負責畫圖，每個角色各有一個透明的小視窗。 */
+import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { app, BrowserWindow, Menu, type MenuItemConstructorOptions, net, protocol, Tray } from 'electron';
+import { app, BrowserWindow, Menu, type MenuItemConstructorOptions, nativeImage, net, protocol, Tray } from 'electron';
 import { readCasting } from './casting.ts';
 import { DemoSessions } from './demo.ts';
 import { DeskmateWindows } from './deskmateWindows.ts';
+import { hideFromDock, MAC } from './mac.ts';
 import { fileFor } from './pageFiles.ts';
 import { SessionReader, type Sessions, SESSIONS_FOLDER } from './sessions.ts';
 
@@ -59,7 +61,9 @@ function createPage(): BrowserWindow {
 
 /** extra：放在選單最上面的項目。 */
 function addTray(page: BrowserWindow, deskmates: DeskmateWindows, extra: MenuItemConstructorOptions[]): Tray {
-  const icon = new Tray(path.join(import.meta.dirname, 'icon.png'));
+  const picture = path.join(import.meta.dirname, 'icon.png');
+  // Mac 的選單列比較矮：當成兩倍精細的圖，看起來就是一半大。
+  const icon = new Tray(MAC ? nativeImage.createFromBuffer(readFileSync(picture), { scaleFactor: 2 }) : picture);
   icon.setToolTip(NAME);
   icon.setContextMenu(
     Menu.buildFromTemplate([
@@ -111,6 +115,7 @@ function startDemo(page: BrowserWindow): { readonly sessions: DemoSessions; read
 }
 
 async function start(): Promise<void> {
+  hideFromDock(app);
   servePage();
   const page = createPage();
   const deskmates = new DeskmateWindows(page, path.join(app.getPath('userData'), 'positions.json'));
