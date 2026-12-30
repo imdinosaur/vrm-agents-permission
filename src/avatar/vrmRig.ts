@@ -124,8 +124,8 @@ class VrmRig implements Rig {
   readonly root: Object3D;
   readonly chibi: boolean;
   readonly height: number;
-  /** 站立時骨盆的高度，縮放前的單位。 */
-  private readonly restHeight: number;
+  /** 站立時骨盆的位置，縮放前的單位。 */
+  private readonly rest: Vector3;
   /** VRM 0.x 的骨架背對 +Z，旋轉要跟著換軸。 */
   private readonly flipped: boolean;
   private readonly springs: SpringAnchor;
@@ -143,7 +143,7 @@ class VrmRig implements Rig {
     this.chibi = fitted.chibi;
     this.height = fitted.height;
     this.root.updateMatrixWorld(true);
-    this.restHeight = this.node('hips')?.position.y ?? 0;
+    this.rest = this.node('hips')?.position.clone() ?? new Vector3();
     this.springs = new SpringAnchor(vrm.springBoneManager?.joints ?? [], this.node('hips') ?? this.root);
   }
 
@@ -155,9 +155,10 @@ class VrmRig implements Rig {
     return this.vrm.humanoid.getRawBoneNode(bone)?.getWorldPosition(new Vector3()) ?? new Vector3();
   }
 
-  pose(rotations: ReadonlyMap<BoneName, Quaternion>, drop: number): void {
-    // 骨盆的位置是縮放前的單位。
-    this.node('hips')?.position.setY(this.restHeight - drop / this.root.scale.y);
+  pose(rotations: ReadonlyMap<BoneName, Quaternion>, moved: Vector3): void {
+    const shift = moved.clone().divideScalar(this.root.scale.y); // 骨盆的位置是縮放前的單位
+    if (this.flipped) shift.set(-shift.x, shift.y, -shift.z);
+    this.node('hips')?.position.addVectors(this.rest, shift);
     for (const [bone, rotation] of rotations) {
       const node = this.node(bone);
       node?.quaternion.copy(rotation);

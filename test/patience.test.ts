@@ -29,7 +29,7 @@ it('每次出現都是新的一次，才會先縮回去；相鄰兩次的動作�
   const moods = turns(12);
   expect(moods.map(({ turn }) => turn)).toEqual(Array.from({ length: 12 }, (_, index) => index + 1));
   moods.slice(1).forEach(({ act }, index) => expect(act).not.toBe(moods[index]!.act));
-  expect(new Set(moods.map(({ act }) => act)).size).toBe(3);
+  expect(new Set(moods.map(({ act }) => act))).toEqual(new Set(['hopping', 'dashing', 'swaying', 'dancing', 'knocking']));
 });
 
 it('有時候整個人出來，有時候只有上半身；佔滿螢幕之前兩種都看得到', () => {

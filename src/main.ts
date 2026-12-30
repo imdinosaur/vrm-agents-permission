@@ -11,6 +11,8 @@ import { type Seating, seatWaiting } from './seating';
 const FRAME_MS = 1000 / 30;
 /** 剛開始變大時的音量；佔滿螢幕時是 1。 */
 const FIRST_VOLUME = 0.3;
+/** 每次出現時，有多少機率帶著 Sandevistan 殘影；測試模式可以改成每次都有。 */
+const TRAIL_CHANCE = new URLSearchParams(location.search).has('trail') ? 1 : 0.1;
 
 const painter = createPainter({
   onLost: () => console.warn('顯示卡中斷了繪圖，恢復後會自動重新載入'),
@@ -25,7 +27,7 @@ const seats = new Map<number, Seat>();
 let drawing: ReturnType<typeof setInterval> | undefined;
 
 function open(slot: number, session: Waiting): Seat {
-  const seat = new Seat(slot, painter, () => patience.calm());
+  const seat = new Seat(slot, painter, () => patience.calm(), TRAIL_CHANCE);
   modelFor(session.source)
     .catch((error: unknown) => {
       console.error('模型載入失敗，改用方塊人', error);

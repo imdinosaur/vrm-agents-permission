@@ -8,8 +8,8 @@ export interface Size {
 
 /** 平常探頭時，頭在畫面上多高（像素）。 */
 const HEAD_PIXELS = 170;
-/** 佔滿螢幕時，露出來的部分佔畫面高度多少；剩下的留給名牌。 */
-const FILL = 0.94;
+/** 佔滿螢幕時，露出來的部分佔畫面高度多少；剩下的留給名牌。看全身時頭比較小，要多留一點，名牌才不會蓋住臉。 */
+const FILL = { half: 0.94, whole: 0.84 } as const;
 /** 螢幕下緣切在脖子下面多遠，以頭的高度為 1：探頭時剛好露出肩膀，變大時露出更多，才看得到手。 */
 const CUT = { peek: 0.2, half: 0.42 } as const;
 /** 鏡頭離上半身多遠，以頭的高度為 1；近一點，伸過來的手才會變大。 */
@@ -41,7 +41,7 @@ export function framingOf({ neck, top, head }: Bust, { width, height }: Size, ho
   const cut = whole ? -top * UNDER_FEET : neck - head * CUT[shot];
   // 以露出來的部分在畫面上多高來算，上半身和全身輪流出現時，才會每次都比上次大。
   const small = (HEAD_PIXELS / head) * (top - neck + head * CUT[shot === 'peek' ? 'peek' : 'half']);
-  const full = Math.max(small, height * FILL);
+  const full = Math.max(small, height * FILL[whole ? 'whole' : 'half']);
   return {
     scale: (small * (full / small) ** growth) / (top - cut), // 每一級放大的倍數一樣
     x: MathUtils.lerp(home, width / 2, MathUtils.smoothstep(growth, 0, 1)),
@@ -51,17 +51,26 @@ export function framingOf({ neck, top, head }: Bust, { width, height }: Size, ho
   };
 }
 
+/** 角色離開原本的位置多遠會完全看不見（公尺），[往左, 往右]；多留一點，才不會露出飄起來的頭髮和名牌。 */
+export function exitsOf({ top }: Bust, { width }: Size, { scale, x }: Framing): readonly [left: number, right: number] {
+  const margin = top * 0.55;
+  return [-x / scale - margin, (width - x) / scale + margin];
+}
+
 /** 完全躲到下緣以下要往下移多少公尺；多一點，才不會露出呆毛或跳起來的頭頂。 */
 export const hidingDepth = ({ top, head }: Bust, { cut }: Framing): number => top - cut + head * 0.35;
 
-/** 從正前方平視，螢幕下緣才會像桌子的邊一樣平平地切過身體。 */
-export function aim(camera: PerspectiveCamera, { width, height }: Size, { scale, x, cut, eyes, distance }: Framing): void {
+/**
+ * 從正前方平視，螢幕下緣才會像桌子的邊一樣平平地切過身體。
+ * along：角色往右移動了多少公尺；鏡頭跟著走，跑到螢幕邊邊時才不會被拉寬。
+ */
+export function aim(camera: PerspectiveCamera, { width, height }: Size, { scale, x, cut, eyes, distance }: Framing, along: number): void {
   camera.aspect = 1;
-  camera.position.set(0, eyes, distance);
-  camera.lookAt(0, eyes, 0);
+  camera.position.set(along, eyes, distance);
+  camera.lookAt(along, eyes, 0);
   // 先假設畫面是一個以鏡頭為中心的正方形，再從裡面切出視窗的範圍。
   const full = 2 * distance * Math.tan(MathUtils.degToRad(camera.fov) / 2) * scale;
-  const left = full / 2 - x;
+  const left = full / 2 - (x + along * scale);
   const topEdge = full / 2 + (eyes - cut) * scale - height;
   camera.setViewOffset(full, full, left, topEdge, width, height);
   camera.updateMatrixWorld();

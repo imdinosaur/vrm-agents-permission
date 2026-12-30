@@ -53,7 +53,12 @@ const knock: Voice = (context, out, at) => {
   tone(context, envelope(context, out, at, 0.35, 0.001, 0.03), 'square', at, 0.035, [1300, 500]);
 };
 
-export const VOICES: Readonly<Record<Sound, Voice>> = { shout, bell, knock };
+/** 小小的腳步聲「噠」。 */
+const step: Voice = (context, out, at) => {
+  tone(context, envelope(context, out, at, 0.45, 0.002, 0.06), 'triangle', at, 0.07, [420, 160]);
+};
+
+export const VOICES: Readonly<Record<Sound, Voice>> = { shout, bell, knock, step };
 
 /** 聲音都是現場合成的，不用音檔。第一次要發出聲音時才打開，沒有人在吵時暫停，不佔著喇叭。 */
 export class Noise {

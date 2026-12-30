@@ -13,5 +13,5 @@
     "noEmit": true,
     "allowImportingTsExtensions": true
   },
-  "include": ["electron", "shared", "src", "test", "vite.config.ts"]
+  "include": ["electron", "shared", "src", "test", "tools", "vite.config.ts"]
 }

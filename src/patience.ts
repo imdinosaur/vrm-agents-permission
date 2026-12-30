@@ -12,10 +12,14 @@ export const CALM = 60;
 /** 每次出現時做什麼，演完從頭輪流。whole：整個人都出來，不是只有上半身。 */
 const TURNS: readonly { readonly act: ActName; readonly whole: boolean }[] = [
   { act: 'hopping', whole: false },
-  { act: 'swaying', whole: true },
+  { act: 'dashing', whole: true },
+  { act: 'swaying', whole: false },
+  { act: 'dancing', whole: true },
+  { act: 'dashing', whole: true },
   { act: 'knocking', whole: false },
   { act: 'hopping', whole: true },
-  { act: 'swaying', whole: false },
+  { act: 'dashing', whole: true },
+  { act: 'swaying', whole: true },
   { act: 'knocking', whole: false },
 ];
 

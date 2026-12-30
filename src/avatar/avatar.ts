@@ -1,7 +1,8 @@
 import { MathUtils, type Object3D, type Quaternion, Vector3 } from 'three';
 import { type Bust, bustOf } from './bust';
-import { legBones, type Pose, toQuaternion } from './calling';
+import type { Pose } from './calling';
 import type { BoneName, Emotion, Rig } from './rig';
+import { type Rotation, toQuaternion } from './rotation';
 
 const BLINK_SECONDS = 0.16;
 const EMOTIONS: readonly Emotion[] = ['happy', 'relaxed', 'surprised', 'angry'];
@@ -19,15 +20,19 @@ const REQUIRED_BONES: readonly BoneName[] = [
   'leftLowerLeg',
   'leftFoot',
 ];
-const STRAIGHT = { bend: 0, toes: 0 } as const;
+/** 有的動作沒有寫到這幾根；補上，上一個動作的角度才不會留著。 */
+const UNTOUCHED: Partial<Record<BoneName, Rotation>> = {
+  neck: [0, 0, 0],
+  ...Object.fromEntries(['left', 'right'].flatMap((side) => ['Index', 'Middle', 'Ring', 'Little'].flatMap((finger) => ['Proximal', 'Intermediate'].map((joint) => [side + finger + joint, [0, 0, side === 'left' ? -0.5 : 0.5]])))),
+};
 
-/** 站在原點、面向 +Z 的角色。 */
+/** 站在原點、面向 +Z 的角色；跑動時會離開原點。 */
 export class Avatar {
   readonly bust: Bust;
   private readonly emotions = new Map<Emotion, number>();
   private nextBlink = 1 + Math.random() * 3;
-  /** 現在比站好時高多少公尺。 */
-  private lifted = 0;
+  /** 現在離站好時的位置多遠（公尺）。 */
+  readonly moved = new Vector3();
 
   constructor(readonly rig: Rig) {
     const missing = REQUIRED_BONES.filter((bone) => !rig.has(bone));
@@ -35,17 +40,16 @@ export class Avatar {
     this.bust = bustOf(rig);
   }
 
-  /** 頭頂現在的高度，名牌要跟著。 */
-  get topNow(): number {
-    return this.bust.top + this.lifted;
+  /** 頭頂現在的位置，名牌要跟著。 */
+  get crown(): Vector3 {
+    return new Vector3(0, this.bust.top, 0).add(this.moved);
   }
 
   /** lowered：整個人往下移多少公尺，躲到螢幕下緣以下。 */
   update(delta: number, camera: Object3D, pose: Pose, lowered: number): void {
-    const { bend } = pose.legs ?? STRAIGHT;
-    const shortened = (1 - Math.cos(bend)) * this.bust.leg; // 膝蓋彎的時候身體降低，腳才會留在地上
-    this.lifted = pose.lift * this.bust.head - shortened - lowered;
-    this.rig.pose(this.facing(pose, camera), -this.lifted);
+    const { head, leg } = this.bust;
+    this.moved.set(pose.step.along * leg, pose.lift * head + pose.step.up * leg - lowered, 0);
+    this.rig.pose(this.facing(pose, camera), this.moved);
     this.applyFace(pose, delta);
     this.rig.lookAt(camera);
     this.rig.update(delta);
@@ -55,21 +59,17 @@ export class Avatar {
     this.rig.dispose();
   }
 
-  /** 姿勢加上腿，和轉頭看鏡頭。 */
-  private facing({ bones, legs = STRAIGHT }: Pose, camera: Object3D): Map<BoneName, Quaternion> {
-    const { x, z } = camera.getWorldPosition(new Vector3());
-    const yaw = MathUtils.clamp(Math.atan2(x, z), -MAX_LOOK_YAW, MAX_LOOK_YAW);
-    // 每個動作都要寫到所有用過的骨頭，上一個動作的角度才不會留著。
-    const turned = { hips: [0, 0, 0] as const, neck: [0, 0, 0] as const, ...bones, ...legBones(legs) };
+  /** 姿勢加上身體的方向，和轉頭看鏡頭。 */
+  private facing({ bones, step: { turn } }: Pose, camera: Object3D): Map<BoneName, Quaternion> {
+    const { x, z } = camera.getWorldPosition(new Vector3()).sub(this.moved);
+    const yaw = MathUtils.clamp(Math.atan2(x, z) - turn, -MAX_LOOK_YAW, MAX_LOOK_YAW);
     const rotations = new Map(
-      Object.entries(turned).map(([name, [x, y, z]]) => {
+      Object.entries({ ...UNTOUCHED, ...bones }).map(([name, [x, y, z]]) => {
         const bone = name as BoneName;
         return [bone, toQuaternion([x, y + yaw * (LOOK_SHARE[bone] ?? 0), z])];
       }),
     );
-    // 腿接在骨盆上；把骨盆的歪斜抵銷掉，身體搖晃時腳才會踩在原地。
-    const upright = rotations.get('hips')!.clone().invert();
-    for (const thigh of ['leftUpperLeg', 'rightUpperLeg'] as const) rotations.get(thigh)!.premultiply(upright);
+    rotations.get('hips')?.premultiply(toQuaternion([0, turn, 0]));
     return rotations;
   }
 
@@ -81,7 +81,9 @@ export class Avatar {
     }
     this.nextBlink -= delta;
     const progress = -this.nextBlink / BLINK_SECONDS;
-    this.rig.express('blink', progress > 0 && progress < 1 ? Math.sin(progress * Math.PI) : 0);
+    // 笑的時候眼睛已經瞇起來了，再眨眼會變形。
+    const open = 1 - (this.emotions.get('happy') ?? 0);
+    this.rig.express('blink', progress > 0 && progress < 1 ? Math.sin(progress * Math.PI) * open : 0);
     if (progress >= 1) this.nextBlink = 1.5 + Math.random() * 4;
   }
 }

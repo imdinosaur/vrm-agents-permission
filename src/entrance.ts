@@ -1,10 +1,12 @@
-import { type Mood, PEEKING } from './patience';
+import { type Mood, PEEKING, TURN } from './patience';
 
 /** 冒出來、縮下去各要多久（秒）。 */
 const RISE = 0.45;
 const DUCK = 0.3;
 /** 縮下去之後，停多久（秒）才再冒出來。 */
 const PAUSE = 0.35;
+/** 每次出現，從開始冒出來到縮下去之前多久（秒）。 */
+export const SHOWN = TURN - DUCK - PAUSE;
 
 /** 冒過頭一點再回來；倒著演就是先往上一點再縮下去，像在蓄力。 */
 function backOut(x: number): number {

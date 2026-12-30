@@ -1,19 +1,14 @@
-import { Euler, Quaternion } from 'three';
+import { dancing, dashing } from './moving';
 import type { BoneName, Emotion } from './rig';
-
-/** 尤拉角（弧度，順序 YXZ），以面向 +Z 的 T-pose 為零點。 */
-export type Rotation = readonly [x: number, y: number, z: number];
-export type Bones = Partial<Record<BoneName, Rotation>>;
-
-export const toQuaternion = ([x, y, z]: Rotation): Quaternion => new Quaternion().setFromEuler(new Euler(x, y, z, 'YXZ'));
+import { type Bones, type Rotation, toQuaternion, toRotation } from './rotation';
 
 export interface Pose {
   readonly bones: Bones;
   readonly expressions: Partial<Record<Emotion, number>>;
-  /** 比站好時高多少，以頭的高度為 1；負值是往下縮。膝蓋彎造成的不用算進來。 */
+  /** 比站好時高多少，以頭的高度為 1；負值是往下縮。 */
   readonly lift: number;
-  /** 沒有寫就是站直。bend：膝蓋彎多少；toes：腳尖往下伸多少（弧度）。 */
-  readonly legs?: { readonly bend: number; readonly toes: number };
+  /** 用腿移動了多少，以腿長為 1：along 往右，up 往上，膝蓋彎的時候是負的。turn：身體朝向右邊多少（弧度）。 */
+  readonly step: { readonly along: number; readonly up: number; readonly turn: number };
 }
 
 /** 同一個動作，不同身材、露出的部分不同時，幅度要調整。 */
@@ -21,15 +16,27 @@ export interface Stage {
   readonly chibi: boolean;
   /** 整個人都看得到，不是只有上半身。 */
   readonly whole: boolean;
+  /** 往左、往右移動到哪裡會完全離開畫面，以腿長為 1；左邊是負的。 */
+  readonly exits: readonly [left: number, right: number];
+  /** 這次出現總共多久（秒）。 */
+  readonly seconds: number;
 }
 
-export type ActName = 'peeking' | 'hopping' | 'swaying' | 'knocking';
-export type Sound = 'shout' | 'bell' | 'knock';
+export type ActName = 'peeking' | 'hopping' | 'swaying' | 'knocking' | 'dashing' | 'dancing';
+export type Sound = 'shout' | 'bell' | 'knock' | 'step';
 
-/** 一個動作：每 period 秒重複一次，at 是其中第幾秒發出聲音。 */
+export interface Beat {
+  readonly sound: Sound;
+  /** 第幾秒發出聲音。 */
+  readonly at: number;
+}
+
+/** 一個動作，和它的聲音：每 period 秒重複一次。 */
 export interface Act {
+  /** 會跑過整個螢幕，不是待在原地。 */
+  readonly runs?: true;
   readonly pose: (seconds: number, stage: Stage) => Pose;
-  readonly noise?: { readonly sound: Sound; readonly period: number; readonly at: readonly number[] };
+  readonly noise?: (stage: Stage) => { readonly period: number; readonly beats: readonly Beat[] };
 }
 
 type Side = 'left' | 'right';
@@ -39,10 +46,17 @@ type LimbBone = 'Shoulder' | 'UpperArm' | 'LowerArm' | 'Hand' | 'UpperLeg' | 'Lo
 const limb = (side: Side, bones: Partial<Record<LimbBone, Rotation>>): Bones =>
   Object.fromEntries(Object.entries(bones).map(([bone, [x, y, z]]) => [side + bone, side === 'left' ? [x, y, z] : [x, -y, -z]]));
 
-/** 大腿往前、小腿往後彎一樣多，腳才會留在身體正下方，腳底也是平的。 */
-export function legBones({ bend, toes }: NonNullable<Pose['legs']>): Bones {
+/**
+ * 站在原地的腿。bend：膝蓋彎多少；toes：腳尖往下伸多少（弧度）；hips：骨盆的旋轉。
+ * 大腿往前、小腿往後彎一樣多，腳才會留在身體正下方，腳底也是平的。
+ */
+function standing(bend: number, toes: number, hips: Rotation): { readonly bones: Bones; readonly step: Pose['step'] } {
   const leg = { UpperLeg: [-bend, 0.08, 0.04], LowerLeg: [bend * 2, 0, 0], Foot: [toes - bend, 0, 0] } as const;
-  return { ...limb('left', leg), ...limb('right', leg) };
+  const bones = { ...limb('left', leg), ...limb('right', leg) };
+  // 腿接在骨盆上；把骨盆的歪斜抵銷掉，身體搖晃時腳才會踩在原地。
+  const upright = toQuaternion(hips).invert();
+  for (const thigh of ['leftUpperLeg', 'rightUpperLeg'] as const) bones[thigh] = toRotation(upright.clone().multiply(toQuaternion(bones[thigh]!)));
+  return { bones: { hips, ...bones }, step: { along: 0, up: Math.cos(bend) - 1, turn: 0 } };
 }
 
 const TAU = Math.PI * 2;
@@ -101,8 +115,10 @@ const peeking: Act = {
     const hiding = 1 - ramp(at, 1.1, 1.4) + ramp(at, 5.4, 5.8);
     const hello = ramp(at, 1.7, 2.1) - ramp(at, 4.5, 4.9);
     const smile = ramp(at, 1.8, 2) - ramp(at, 3, 3.2);
+    const legs = standing(0, 0, [0, 0, 0]);
     return {
       bones: {
+        ...legs.bones,
         spine: [0.05, 0, 0],
         chest: [0.02 + wave(t, 0.25) * 0.012, 0, 0],
         head: [-0.05 - hiding * 0.1, hiding * wave(at, 0.8) * 0.22, hello * (0.1 + wave(t, 0.85) * 0.04)],
@@ -112,6 +128,7 @@ const peeking: Act = {
       },
       expressions: { happy: smile },
       lift: wave(t, 0.5) * 0.012 - hiding * 0.3 + hello * (chibi ? 0.16 : 0.12),
+      step: legs.step,
     };
   },
 };
@@ -128,8 +145,10 @@ const hopping: Act = {
     const deepest = whole ? (chibi ? 0.55 : 0.25) : 0.2;
     const crouch = Math.max(0, 1 - air * 3) * (1 - ramp(at, HOPPING, HOPPING + 0.2)) * deepest;
     const flap = wave(t, 2.4);
+    const legs = standing(0.06 + crouch + air * 0.3, air * 0.6, [0, 0, 0]);
     return {
       bones: {
+        ...legs.bones,
         spine: [-0.05 + crouch * 0.3, 0, 0],
         chest: [-0.03, 0, 0],
         head: [-0.06, 0, wave(t, 1 / HOP_CYCLE) * 0.13],
@@ -139,10 +158,10 @@ const hopping: Act = {
       },
       expressions: busy ? { surprised: 0.8 } : {},
       lift: air * (whole && !chibi ? 0.5 : 0.25), // 一般身材的頭小，要跳得更高才明顯；再高的話，佔滿螢幕時臉會跳出上緣
-      legs: { bend: 0.06 + crouch + air * 0.3, toes: air * 0.6 },
+      step: legs.step,
     };
   },
-  noise: { sound: 'shout', period: HOP_CYCLE, at: [0.02, 0.57] },
+  noise: () => ({ period: HOP_CYCLE, beats: [0.02, 0.57].map((at) => ({ sound: 'shout', at })) }),
 };
 
 /** 舉起雙手，整個人左右大幅搖晃，像在搖鈴。 */
@@ -151,9 +170,11 @@ const swaying: Act = {
   pose(t, { chibi }) {
     const lean = wave(t, 1 / SWAY_CYCLE);
     const late = wave(t, 1 / SWAY_CYCLE, -0.12); // 手和頭慢半拍，才不會像木板
+    // 經過中間時蹲低，像在踩節拍
+    const legs = standing(0.1 + (1 - Math.abs(lean)) * 0.22, 0, [0, 0, lean * 0.16]);
     return {
       bones: {
-        hips: [0, 0, lean * 0.16],
+        ...legs.bones,
         spine: [0, 0, lean * 0.1],
         chest: [0, 0, lean * 0.06],
         head: [-0.04, 0, late * 0.14],
@@ -163,10 +184,10 @@ const swaying: Act = {
       },
       expressions: { happy: 1 },
       lift: 0,
-      legs: { bend: 0.1 + (1 - Math.abs(lean)) * 0.22, toes: 0 }, // 經過中間時蹲低，像在踩節拍
+      step: legs.step,
     };
   },
-  noise: { sound: 'bell', period: SWAY_CYCLE, at: [SWAY_CYCLE * 0.25, SWAY_CYCLE * 0.75] },
+  noise: () => ({ period: SWAY_CYCLE, beats: [0.25, 0.75].map((share) => ({ sound: 'bell', at: SWAY_CYCLE * share })) }),
 };
 
 /** 雙手輪流用手掌拍螢幕，身體跟著往前撞：咚咚咚，再瞪著你等一下。 */
@@ -187,9 +208,10 @@ const knocking: Act = {
       limb(side, { Shoulder: [0, 0.1, 0.1], UpperArm: [0, -0.3, chibi ? -0.5 : -1.1], LowerArm: [0, 0, chibi ? 1.2 : 2.4], Hand: [PALM_OUT, 0, 0] });
     const onGlass = (side: Side) =>
       limb(side, { Shoulder: [0, -0.3, 0.1], UpperArm: [0, chibi ? -0.95 : -1.15, chibi ? -0.05 : 0.05], LowerArm: [0, 0, chibi ? 0.1 : 1.25], Hand: [PALM_OUT, 0, chibi ? 0.5 : 0] });
+    const legs = standing(0, 0, [force * 0.08, 0, 0]);
     return {
       bones: {
-        hips: [force * 0.08, 0, 0],
+        ...legs.bones,
         spine: [0.08 + force * 0.14, 0, 0],
         chest: [0.05 + force * 0.1, (right - left) * 0.2, 0],
         head: [-0.12 - force * 0.2, 0, (left - right) * 0.09],
@@ -199,16 +221,17 @@ const knocking: Act = {
       },
       expressions: { angry: 1 },
       lift: force * 0.03,
+      step: legs.step,
     };
   },
-  noise: { sound: 'knock', period: KNOCK_CYCLE, at: KNOCKS },
+  noise: () => ({ period: KNOCK_CYCLE, beats: KNOCKS.map((at) => ({ sound: 'knock', at })) }),
 };
 
-export const ACTS: Readonly<Record<ActName, Act>> = { peeking, hopping, swaying, knocking };
+export const ACTS: Readonly<Record<ActName, Act>> = { peeking, hopping, swaying, knocking, dashing, dancing };
 
 /** 從第 from 秒演到第 to 秒之間，有沒有該發出聲音的時候。 */
-export function soundBetween({ noise }: Act, from: number, to: number): Sound | null {
+export function soundBetween({ noise }: Act, stage: Stage, from: number, to: number): Sound | null {
   if (!noise) return null;
-  const { sound, period, at } = noise;
-  return at.some((beat) => Math.floor((to - beat) / period) > Math.floor((from - beat) / period)) ? sound : null;
+  const { period, beats } = noise(stage);
+  return beats.find(({ at }) => Math.floor((to - at) / period) > Math.floor((from - at) / period))?.sound ?? null;
 }

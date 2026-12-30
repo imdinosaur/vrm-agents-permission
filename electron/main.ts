@@ -16,6 +16,7 @@ const NAME = DEMO ? 'VRM 授權提醒（測試模式）' : 'VRM 授權提醒';
 const PROJECT = path.dirname(import.meta.dirname);
 /** 每隔多久看一次 session 的狀態（毫秒）；只是讀幾個小檔案，幾乎不耗電。 */
 const LOOK_MS = 300;
+const PAGE = 'app://page/index.html';
 
 /** 沒有人留著的話會被回收，系統匣的圖示就不見了。 */
 let tray: Tray | null = null;
@@ -94,7 +95,7 @@ function watchSessions(page: BrowserWindow, icon: Tray, reader: { read(): Sessio
 }
 
 /** 一開始就觸發一個，其他的用系統匣的選單控制。 */
-function startDemo(): { readonly sessions: DemoSessions; readonly menu: MenuItemConstructorOptions[] } {
+function startDemo(page: BrowserWindow): { readonly sessions: DemoSessions; readonly menu: MenuItemConstructorOptions[] } {
   const sessions = new DemoSessions();
   sessions.ask();
   console.log('測試模式：角色會假裝有人在等你授權。在系統匣的圖示按右鍵，可以再觸發一個、模擬回覆或結束。');
@@ -103,6 +104,7 @@ function startDemo(): { readonly sessions: DemoSessions; readonly menu: MenuItem
     menu: [
       { label: '再觸發一個', click: () => sessions.ask() },
       { label: '模擬回覆（等最久的離開）', click: () => sessions.answer() },
+      { label: '每次都有殘影（從頭開始）', type: 'checkbox', click: ({ checked }) => void page.loadURL(checked ? `${PAGE}?trail` : PAGE) },
       { type: 'separator' },
     ],
   };
@@ -112,11 +114,11 @@ async function start(): Promise<void> {
   servePage();
   const page = createPage();
   const deskmates = new DeskmateWindows(page, path.join(app.getPath('userData'), 'positions.json'));
-  const demo = DEMO ? startDemo() : null;
+  const demo = DEMO ? startDemo(page) : null;
   tray = addTray(page, deskmates, demo?.menu ?? []);
   app.on('before-quit', () => tray?.destroy()); // 不然圖示會留到滑鼠移過去才消失
   watchSessions(page, tray, demo?.sessions ?? new SessionReader(SESSIONS_FOLDER));
-  await page.loadURL('app://page/index.html');
+  await page.loadURL(PAGE);
 }
 
 // 還沒打包的 Electron 程式預設共用一個資料夾，會被當成別的專案已經開著。

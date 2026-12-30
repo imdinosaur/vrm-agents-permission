@@ -1,4 +1,4 @@
-import { type PerspectiveCamera, type Scene, type Texture, WebGLRenderer } from 'three';
+import { type Object3D, type PerspectiveCamera, type Scene, type Texture, WebGLRenderer } from 'three';
 import { type Recovery, recoverGraphics } from './scene/recovery';
 import type { Size } from './view';
 
@@ -15,6 +15,8 @@ const SOLID = 96;
 export interface Painter {
   /** 馬上把貼圖傳到顯示卡，不等到畫的時候。 */
   upload(texture: Texture): void;
+  /** 在背景準備好怎麼畫這個東西，第一次出現時畫面才不會停。 */
+  prepare(object: Object3D, scene: Scene, camera: PerspectiveCamera): Promise<unknown>;
   /** 畫好一個角色，印到他的視窗上。size：視窗的大小。 */
   paint(scene: Scene, camera: PerspectiveCamera, paper: CanvasRenderingContext2D, size: Size): void;
   /** 剛畫好的這一張，這一點（像素，從左上角算起）有沒有東西。要在 paint 之後馬上問，下一張會蓋掉。 */
@@ -43,6 +45,7 @@ export function createPainter(recovery: Recovery): Painter {
 
   return {
     upload: (texture) => renderer.initTexture(texture),
+    prepare: (object, scene, camera) => renderer.compileAsync(object, camera, scene),
     paint(scene, camera, paper, size) {
       const screenRatio = paper.canvas.ownerDocument.defaultView?.devicePixelRatio ?? 1;
       fitPaper(paper.canvas, size, screenRatio);

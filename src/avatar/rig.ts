@@ -21,8 +21,8 @@ export interface Rig {
   has(bone: BoneName): boolean;
   /** 骨頭目前的世界座標。 */
   positionOf(bone: BoneName): Vector3;
-  /** drop：骨盆比站立時低多少公尺。 */
-  pose(rotations: ReadonlyMap<BoneName, Quaternion>, drop: number): void;
+  /** moved：骨盆離站立時的位置多遠（公尺）。 */
+  pose(rotations: ReadonlyMap<BoneName, Quaternion>, moved: Vector3): void;
   express(expression: Expression, weight: number): void;
   /** 眼睛看向目標；null 是看正前方。 */
   lookAt(target: Object3D | null): void;
