@@ -1,7 +1,7 @@
 import { dancing, dashing } from './moving';
 import type { BoneName, Emotion } from './rig';
 import { type Bones, type Rotation, toQuaternion, toRotation } from './rotation';
-import { PETRIFY } from './stone/timing';
+import { CRUMBLE, PETRIFY } from './stone/timing';
 
 export interface Pose {
   readonly bones: Bones;
@@ -25,8 +25,8 @@ export interface Stage {
   readonly seconds: number;
 }
 
-export type ActName = 'peeking' | 'hopping' | 'swaying' | 'knocking' | 'dashing' | 'dancing' | 'petrified' | 'restored';
-export type Sound = 'shout' | 'bell' | 'knock' | 'step' | 'thud';
+export type ActName = 'peeking' | 'hopping' | 'swaying' | 'knocking' | 'dashing' | 'dancing' | 'petrified' | 'restored' | 'crumbled';
+export type Sound = 'shout' | 'bell' | 'knock' | 'step' | 'thud' | 'crumble';
 
 export interface Beat {
   readonly sound: Sound;
@@ -275,7 +275,14 @@ const restored: Act = {
   },
 };
 
-export const ACTS: Readonly<Record<ActName, Act>> = { peeking, hopping, swaying, knocking, dashing, dancing, petrified, restored };
+/** 石頭碎掉：姿勢還是僵住的樣子，碎開由 stone.ts 處理。 */
+const crumbled: Act = {
+  once: true,
+  pose: (_seconds, stage) => petrified.pose(PETRIFY.creep.to, stage),
+  noise: () => ({ period: Infinity, beats: [{ sound: 'crumble', at: CRUMBLE.crack - 0.1 }] }),
+};
+
+export const ACTS: Readonly<Record<ActName, Act>> = { peeking, hopping, swaying, knocking, dashing, dancing, petrified, restored, crumbled };
 
 /** 從第 from 秒演到第 to 秒之間，有沒有該發出聲音的時候。 */
 export function soundBetween({ noise }: Act, stage: Stage, from: number, to: number): Sound | null {

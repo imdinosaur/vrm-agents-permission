@@ -49,6 +49,10 @@ canvas {
   font-variant-numeric: tabular-nums;
   letter-spacing: 0.06em;
 }
+/* 石頭被拒絕而碎掉時，和石頭一樣灰。 */
+.tag.crumbling {
+  background: #55575c;
+}
 .tag > * {
   overflow: hidden;
   text-overflow: ellipsis;

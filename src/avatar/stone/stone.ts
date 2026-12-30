@@ -1,12 +1,14 @@
-/** 等太久變成石頭，收到回覆後用 FUI 網格重組回來。 */
+/** 等太久變成石頭；被允許就用 FUI 網格重組回來，被拒絕就碎掉。 */
 import { MathUtils, type Object3D, Vector3 } from 'three';
 import type { Avatar } from '../avatar';
 import { Shell } from './shell';
-import { creepAt, fallAt, PETRIFY, RESTORE, restoringAt } from './timing';
+import { creepAt, crumbledAt, fallAt, PETRIFY, RESTORE, restoringAt } from './timing';
 import { Toppling } from './toppling';
 
 /** 量外形時看幾個點。 */
 const POINTS = 4000;
+/** 垮下來之後，還有原本的幾成高；名牌要跟著往下。 */
+const HEAP = 0.45;
 /** 石頭的邊緣多粗糙，以身高為 1。 */
 const ROUGH = 0.07;
 
@@ -23,6 +25,8 @@ export class Stone {
   private tilt = { angle: 0, lift: 0, top: 0 };
   /** 重組時站起來多少（0～1）。 */
   private risen = 0;
+  /** 垮下來多少（0～1）。 */
+  private crumbled = 0;
   /** 整個人往下移了多少公尺。 */
   private lowered = 0;
   private quiet = false;
@@ -54,7 +58,8 @@ export class Stone {
     const { crown } = this.avatar;
     if (!this.toppling) return crown;
     const lying = MathUtils.smoothstep(this.tilt.angle / this.toppling.rest, 0, 1) * (1 - this.risen);
-    return crown.setY(MathUtils.lerp(crown.y, this.tilt.top - this.lowered, lying));
+    const top = MathUtils.lerp(crown.y, this.tilt.top - this.lowered, lying);
+    return crown.setY(top * MathUtils.lerp(1, HEAP, this.crumbled));
   }
 
   /** 等一下會用到，先在背景做好；只會做一次。 */
@@ -88,7 +93,20 @@ export class Stone {
     this.shell.show(true, !this.toppling);
   }
 
-  /** 收到回覆後第 seconds 秒的樣子；演完就是原本的本尊。 */
+  /** 被拒絕後第 seconds 秒的樣子；最後是一堆碎石，不會變回本尊。 */
+  crumble(seconds: number): void {
+    if (!this.shell || !this.toppling) return;
+    const { uniforms } = this.shell;
+    this.quiet = false;
+    this.crumbled = crumbledAt(seconds);
+    uniforms.broken.value = seconds;
+    uniforms.stony.value = 2;
+    uniforms.gridded.value = 0;
+    this.lay(0);
+    this.shell.show(true, false);
+  }
+
+  /** 被允許後第 seconds 秒的樣子；演完就是原本的本尊。 */
   restore(seconds: number): void {
     if (!this.shell) return;
     if (seconds >= RESTORE.cheer) return this.reset();
@@ -110,6 +128,8 @@ export class Stone {
     this.toppling = null;
     this.quiet = false;
     this.risen = 0;
+    this.crumbled = 0;
+    if (this.shell) this.shell.uniforms.broken.value = -1;
     this.shell?.show(false, true);
   }
 

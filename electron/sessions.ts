@@ -7,7 +7,8 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import path from 'node:path';
-import type { Waiting } from '../shared/windows.ts';
+import type { Reply, Waiting } from '../shared/windows.ts';
+import { Replies } from './replies.ts';
 
 export const SESSIONS_FOLDER = path.join(process.env.CLAUDE_CONFIG_DIR ?? path.join(homedir(), '.claude'), 'sessions');
 
@@ -21,20 +22,25 @@ export interface Sessions {
   /** 看得到狀態的 session 有幾個。 */
   readonly total: number;
   readonly waiting: readonly Waiting[];
+  /** 剛剛確定是允許還是拒絕的回覆，每個只會出現一次。 */
+  readonly answered: readonly Reply[];
 }
 
 interface Session extends Waiting {
+  /** 對話紀錄的名稱。 */
+  readonly transcript: string;
   readonly needsPermission: boolean;
 }
 
 /** 內容不完整時是 null：剛開啟的 session 還沒有狀態。 */
 function parse(text: string): Session | null {
-  const { pid, name, cwd, status, waitingFor } = (JSON.parse(text) ?? {}) as Record<string, unknown>;
+  const { pid, sessionId, name, cwd, status, waitingFor } = (JSON.parse(text) ?? {}) as Record<string, unknown>;
   if (typeof pid !== 'number' || typeof status !== 'string') return null;
   const folder = typeof cwd === 'string' ? path.basename(cwd) : '';
   return {
     id: pid,
     source: 'claude',
+    transcript: typeof sessionId === 'string' ? sessionId : '',
     name: (typeof name === 'string' && name) || folder || `Claude ${pid}`,
     needsPermission: status === 'waiting' && PERMISSION.has(waitingFor),
   };
@@ -55,18 +61,22 @@ export class SessionReader {
   private known = new Map<string, Session | null>();
   private readonly folder: string;
   private readonly alive: (pid: number) => boolean;
+  private readonly replies: Replies;
 
   constructor(folder: string, alive = isRunning) {
     this.folder = folder;
     this.alive = alive;
+    this.replies = new Replies(path.join(path.dirname(folder), 'projects'));
   }
 
   read(): Sessions {
     this.known = new Map(this.files().map((file) => [file, this.session(file)]));
     const sessions = [...this.known.values()].filter((session) => session !== null && this.alive(session.id)) as Session[];
+    const asking = sessions.filter(({ needsPermission }) => needsPermission);
     return {
       total: sessions.length,
-      waiting: sessions.filter(({ needsPermission }) => needsPermission).map(({ id, source, name }) => ({ id, source, name })),
+      waiting: asking.map(({ id, source, name }) => ({ id, source, name })),
+      answered: this.replies.update(asking),
     };
   }
 

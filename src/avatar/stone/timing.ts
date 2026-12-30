@@ -32,6 +32,12 @@ export function fallAt(time: number): { readonly fallen: number; readonly bounce
  */
 export const RESTORE = { scan: { from: 0, to: 0.8 }, rise: { from: 0.7, to: 1.9 }, solid: { from: 1.9, to: 2.8 }, cheer: 2.8, duck: 3.8, end: 4.15 } as const;
 
+/** 被拒絕時，從確定的那一刻算起。crack：裂縫越來越多；fall：一塊塊掉下來，堆成一堆；still：不再動；end：淡出。 */
+export const CRUMBLE = { crack: 0.55, fall: { from: 0.55, to: 1.5 }, still: 1.5, end: 2 } as const;
+
+/** 已經垮下來多少：0 = 還好好的，1 = 一堆碎石。 */
+export const crumbledAt = (time: number): number => smoothstep(time, CRUMBLE.fall.from, CRUMBLE.fall.to);
+
 export interface Restoring {
   /** 還是石頭的高度，和 creepAt 一樣。 */
   readonly stony: number;

@@ -5,7 +5,7 @@ import { Avatar } from './avatar/avatar';
 import { ACTS, type Sound, soundBetween, type Stage } from './avatar/calling';
 import type { RigFactory } from './avatar/rig';
 import { Stone } from './avatar/stone/stone';
-import { RESTORE, restoringAt } from './avatar/stone/timing';
+import { CRUMBLE, RESTORE, restoringAt } from './avatar/stone/timing';
 import { desktopWindow } from './bridge';
 import { Dragging } from './dragging';
 import { backOut, Entrance, SHOWN } from './entrance';
@@ -28,6 +28,8 @@ const BIG_TAG = 2.4;
 const TALL = 1040;
 /** 變成石頭之前幾次出現就開始準備；要算好幾萬個三角形，分成小段慢慢做。 */
 const STONE_EARLY = 3;
+/** 收到回覆後，最多等多久（秒）知道是不是拒絕；平常 1 秒內就會知道。 */
+const VERDICT = 2;
 /** 名牌離視窗上緣至少多遠（像素）。 */
 const TAG_MARGIN = 8;
 
@@ -59,8 +61,8 @@ export class Seat {
   private avatar: Avatar | null = null;
   private trail: Trail | null = null;
   private stone: Stone | null = null;
-  /** 收到回覆後，從石頭變回來演到第幾秒；null = 不用演。 */
-  private restoring: number | null = null;
+  /** 變成石頭後收到回覆，要演完才離開。refused：null = 還不知道是不是拒絕；seconds：演到第幾秒。 */
+  private farewell: { readonly refused: boolean | null; readonly seconds: number } | null = null;
   /** 已經抽過要不要有殘影的是哪一次出現。 */
   private drawnFor: Mood | null = null;
   /** 平常大小時，身體中心在現在這個視窗的哪裡（像素，從左邊算起）。 */
@@ -112,7 +114,7 @@ export class Seat {
 
   /** 還在演離開的動作，要繼續 update；演完視窗會自己關掉。 */
   get departing(): boolean {
-    return this.restoring !== null;
+    return this.farewell !== null;
   }
 
   /** 變成石頭躺好了，不會再有動作和聲音。 */
@@ -146,8 +148,8 @@ export class Seat {
 
   /** 演一小段再畫出來；有該發出的聲音時回傳。 */
   update(delta: number, mood: Mood): Sound | null {
-    if (this.restoring !== null) this.restore(delta);
-    if (!this.avatar || !this.visible || this.restoring !== null) return null; // 藏起來時不用畫
+    if (this.farewell) return this.depart(delta);
+    if (!this.avatar || !this.visible) return null; // 藏起來時不用畫
     const { mood: before, seconds } = this.entrance;
     this.entrance.update(delta, this.possible(mood));
     const asleep = this.still;
@@ -167,18 +169,26 @@ export class Seat {
     return quiet ? null : soundBetween(ACTS[before.act], this.stageOf(this.avatar, this.framingOf(this.avatar)), seconds, this.entrance.seconds);
   }
 
-  /** 收到回覆了。已經變成石頭的，先重組回來再離開（departing）；其他的直接離開。 */
+  /** 收到回覆了。已經變成石頭的，等 answered 再演完離開的動作（departing）；其他的直接離開。 */
   leave(): void {
     this.left = true;
     if (!this.stone?.frozen || !this.visible) return this.vanish();
     this.dragging.stop(); // 佔滿螢幕時，離開的途中就要能點到後面
-    this.tag.classList.add('restoring');
-    this.restore(0);
+    this.plea.textContent = '收到回覆';
+    this.farewell = { refused: null, seconds: 0 };
+  }
+
+  /** 知道是允許還是拒絕了：允許就重組回來，拒絕就碎掉。 */
+  answered(refused: boolean): void {
+    if (this.farewell?.refused !== null) return; // 沒有在等，或已經開始演了
+    this.farewell = { refused, seconds: 0 };
+    this.tag.classList.add(refused ? 'crumbling' : 'restoring');
+    if (refused) this.plea.textContent = '被拒絕了';
   }
 
   /** 淡出後關掉視窗；最後一張圖留在視窗上，角色可以先丟掉。 */
   private vanish(): void {
-    this.restoring = null;
+    this.farewell = null;
     this.trail?.dispose();
     this.trail = null;
     this.stone?.dispose();
@@ -195,12 +205,32 @@ export class Seat {
     return { width: this.view.innerWidth, height: this.view.innerHeight };
   }
 
+  /** 收到回覆之後演一小段；演完就離開。 */
+  private depart(delta: number): Sound | null {
+    if (this.farewell?.refused === null && this.farewell.seconds >= VERDICT) this.answered(false);
+    const { avatar, stone, farewell } = this;
+    if (!avatar || !stone || !farewell || !this.visible) return this.vanish(), null;
+    const { refused, seconds: before } = farewell;
+    const seconds = before + delta;
+    this.farewell = { refused, seconds };
+    let sound: Sound | null = null;
+    if (refused === null) {
+      // 可能才倒到一半，要繼續倒。
+      this.entrance.update(delta, this.entrance.mood);
+      this.pose(avatar, delta);
+    } else if (seconds >= (refused ? CRUMBLE.end : RESTORE.end)) {
+      return this.vanish(), null;
+    } else if (refused) {
+      stone.crumble(seconds);
+      sound = soundBetween(ACTS.crumbled, this.stageOf(avatar, this.framingOf(avatar)), before, seconds);
+    } else this.restore(avatar, stone, delta, seconds);
+    this.placeTag(avatar);
+    this.painter.paint(this.scene, this.camera, this.paper, this.size);
+    return sound;
+  }
+
   /** 石頭 → 網格 → 本尊 → 開心地跳一下 → 縮下去。 */
-  private restore(delta: number): void {
-    const seconds = (this.restoring ?? 0) + delta;
-    this.restoring = seconds;
-    const { avatar, stone } = this;
-    if (!avatar || !stone || !this.visible || seconds >= RESTORE.end) return this.vanish();
+  private restore(avatar: Avatar, stone: Stone, delta: number, seconds: number): void {
     stone.restore(seconds);
     const rise = 1 - MathUtils.clamp((seconds - RESTORE.duck) / (RESTORE.end - RESTORE.duck), 0, 1);
     const framing = this.framingOf(avatar);
@@ -210,8 +240,6 @@ export class Seat {
     }
     const { done } = restoringAt(seconds);
     this.plea.textContent = done < 1 ? `重組中 ${Math.floor(done * 100)}%` : '重組完成';
-    this.placeTag(avatar);
-    this.painter.paint(this.scene, this.camera, this.paper, this.size);
   }
 
   /** 石頭還沒準備好（或做不出來）時，先繼續拍螢幕。 */
@@ -262,7 +290,7 @@ export class Seat {
     const scale = MathUtils.lerp(1, BIG_TAG * Math.min(1, height / TALL), growth);
     const { x, y } = crown.project(this.camera);
     const lowest = this.tag.offsetHeight * scale + TAG_MARGIN;
-    this.hint.hidden = !big || this.restoring !== null;
+    this.hint.hidden = !big || this.farewell !== null;
     this.tag.style.opacity = `${Math.min(1, rise * 3)}`; // 名牌比頭高，人躲下去時還會露出一截
     this.tag.style.scale = `${scale}`;
     this.tag.style.left = `${((x + 1) / 2) * width}px`;

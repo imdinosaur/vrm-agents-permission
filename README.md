@@ -19,7 +19,7 @@ npm start
 npm run demo
 ```
 
-一開就假裝有一個 session 在等你授權，不理它就會照平常的時間變大、出聲。在系統匣的圖示按右鍵，可以再觸發一個（`claude`、`codex`、`antigravity` 輪流，用來看 `models.json` 的設定）或模擬回覆；勾選「每次都有殘影」會從頭開始，每個動作都帶著殘影；選「直接等到最後」可以跳過前面，看一直不回覆最後會怎樣，再用「模擬回覆」看怎麼離開。平常的程式開著時也可以測試。
+一開就假裝有一個 session 在等你授權，不理它就會照平常的時間變大、出聲。在系統匣的圖示按右鍵，可以再觸發一個（`claude`、`codex`、`antigravity` 輪流，用來看 `models.json` 的設定），或模擬允許、拒絕；勾選「每次都有殘影」會從頭開始，每個動作都帶著殘影；選「直接等到最後」可以跳過前面，看一直不回覆最後會怎樣，再用「模擬允許」和「模擬拒絕」看怎麼離開。平常的程式開著時也可以測試。
 
 想看 `models` 資料夾裡的其他模型，把檔名接在後面，不用改 `models.json`：
 
@@ -72,9 +72,11 @@ npm run actions
 
 Claude Code 會把每個 session 的狀態寫在 `~/.claude/sessions/`，等授權時是 `"status": "waiting", "waitingFor": "permission prompt"`。`electron/sessions.ts` 每 0.3 秒讀一次，只讀不寫。
 
+是允許還是拒絕，狀態檔看不出來，所以回覆之後 `electron/replies.ts` 會看對話紀錄（`~/.claude/projects/`，包括子代理的）有沒有新增 `"toolDenialKind": "user-rejected"`。只讀等授權之後新增的部分，只看這個欄位，不會存下來或傳出去。大約 0.6 秒內沒有看到，就當作允許。
+
 不用 hooks 的原因：按下允許或拒絕的那一刻沒有任何 hook，要等工具跑完才有，拒絕時則完全沒有。
 
-這些檔案沒有正式的說明，是用 2.1.358 版實際測出來的。改版後如果角色不再出現，先看系統匣的數字：session 是 0 個，就是格式變了。WSL、容器和雲端的 session 看不到。
+這些檔案沒有正式的說明，是用 2.1.358 版實際測出來的。改版後如果角色不再出現，先看系統匣的數字：session 是 0 個，就是格式變了。如果拒絕也被當成允許，就是對話紀錄的欄位變了。WSL、容器和雲端的 session 看不到。
 
 目前只支援 Claude Code。Codex 和 Antigravity 要怎麼接，寫在 [docs/connect-other-agents.md](docs/connect-other-agents.md)。
 

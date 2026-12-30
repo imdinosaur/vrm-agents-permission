@@ -1,6 +1,6 @@
 /** 動作一覽要放哪些：照 src/patience.ts 輪流的順序，實際看得到什麼就有什麼。 */
 import type { ActName, Sound } from '../../src/avatar/calling';
-import { PETRIFY, RESTORE } from '../../src/avatar/stone/timing';
+import { CRUMBLE, PETRIFY, RESTORE } from '../../src/avatar/stone/timing';
 import { backOut, DUCK, PAUSE, RISE, SHOWN } from '../../src/entrance';
 import { PATIENCE, STONE_TURN, TURN, TURNS } from '../../src/patience';
 import type { Shot } from '../../src/view';
@@ -14,10 +14,11 @@ const ABOUT: Readonly<Record<ActName, { readonly name: string; readonly about: s
   dashing: { name: '跑來跑去', about: '從螢幕外衝進來，中間跳一下，衝出另一邊再折返。' },
   dancing: { name: '跳舞', about: '跳街舞，邊跳邊往旁邊移動。' },
   petrified: { name: '變成石頭', about: '伸出手、發抖、僵住，從腳開始變成石頭，倒在地上。' },
+  crumbled: { name: '碎掉', about: '石頭出現裂縫，一塊塊掉下來，堆成一堆。' },
   restored: { name: '重組回來', about: '石頭掃成網格，重新站起來，變回原本的樣子，開心地跳一下。' },
 };
 
-export const SOUND_NAMES: Readonly<Record<Sound, string>> = { shout: '喊聲', bell: '鈴聲', knock: '敲玻璃', step: '腳步聲', thud: '倒地聲' };
+export const SOUND_NAMES: Readonly<Record<Sound, string>> = { shout: '喊聲', bell: '鈴聲', knock: '敲玻璃', step: '腳步聲', thud: '倒地聲', crumble: '碎石聲' };
 
 /** 看得到的一種樣子；同一個動作，全身和上半身分開算。 */
 export interface Entry {
@@ -59,7 +60,8 @@ export const ENTRIES: readonly Entry[] = [
   entry('peeking', 'peek', `前 ${PATIENCE} 秒`, { shown: PATIENCE }),
   ...loud(),
   entry('petrified', 'whole', `約 ${STONE_MINUTES} 分鐘後`, { shown: Infinity, length: PETRIFY.still + 1.5 }),
-  entry('restored', 'whole', '變成石頭後收到回覆', { rise: 0, shown: RESTORE.duck, duck: RESTORE.end - RESTORE.duck }),
+  entry('restored', 'whole', '變成石頭後被允許', { rise: 0, shown: RESTORE.duck, duck: RESTORE.end - RESTORE.duck }),
+  entry('crumbled', 'whole', '變成石頭後被拒絕', { rise: 0, shown: Infinity, length: CRUMBLE.end + 0.6 }),
 ];
 
 /** 第 seconds 秒露出多少：0 = 完全看不見，1 = 站好；和 Entrance 演出來的一樣。 */

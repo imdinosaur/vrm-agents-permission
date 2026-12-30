@@ -5,7 +5,7 @@ import { ACTS, type Stage } from '../src/avatar/calling';
 import { buildPlaceholderVrm } from '../src/avatar/placeholderVrm';
 import { coarseWires } from '../src/avatar/stone/coarseWires';
 import { Stone } from '../src/avatar/stone/stone';
-import { creepAt, fallAt, PETRIFY, RESTORE, restoringAt } from '../src/avatar/stone/timing';
+import { creepAt, CRUMBLE, fallAt, PETRIFY, RESTORE, restoringAt } from '../src/avatar/stone/timing';
 import { Toppling } from '../src/avatar/stone/toppling';
 import { vrmFactory } from '../src/avatar/vrmRig';
 
@@ -135,6 +135,28 @@ describe('變成石頭', () => {
     stone.restore(RESTORE.cheer);
     expect(parts()).toEqual({ originals, layers: 0 });
     expect(stone.frozen).toBe(false);
+  });
+
+  it('被拒絕就碎成一堆，本尊不會出現；重新開始時石頭又是完整的', async () => {
+    const { stone, petrify, parts, warm } = await start();
+    const { originals } = parts();
+    await warm();
+    petrify(PETRIFY.still + 0.2);
+    const { layers } = parts();
+    const lying = stone.crown.y;
+    stone.crumble(CRUMBLE.crack / 2);
+    expect(stone.crown.y).toBeCloseTo(lying); // 只是裂開，還沒掉
+    expect(parts().originals).toBe(0);
+    expect(parts().layers).toBeGreaterThan(0);
+    expect(parts().layers).toBeLessThan(layers); // 擋住本尊用的那一層要收掉，不然會擋住碎片
+    stone.crumble(CRUMBLE.still);
+    expect(stone.crown.y).toBeLessThan(lying * 0.6);
+    expect(parts().originals).toBe(0);
+    stone.reset();
+    expect(parts()).toEqual({ originals, layers: 0 });
+    petrify(PETRIFY.still + 0.2);
+    expect(parts().layers).toBe(layers);
+    expect(stone.crown.y).toBeCloseTo(lying);
   });
 
   it('丟掉石頭，不會連本尊的身體一起丟', async () => {

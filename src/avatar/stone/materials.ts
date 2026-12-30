@@ -6,6 +6,7 @@
  */
 import { BackSide, Color, FrontSide, type IUniform, type Material, ShaderMaterial, type Side, Vector2 } from 'three';
 import { cutoffOf, lookOf, type Painted } from '../painted';
+import { CRUMBLE } from './timing';
 
 /** 每一層共用，改一次就全部一起變。高度都以身高為 1，照站著時算。 */
 export interface StoneUniforms {
@@ -26,6 +27,8 @@ export interface StoneUniforms {
   readonly gridded: IUniform<number>;
   /** 網格時，這個高度以下已經變回本尊。 */
   readonly solid: IUniform<number>;
+  /** 石頭碎掉第幾秒；負的 = 沒有碎。 */
+  readonly broken: IUniform<number>;
 }
 
 export const stoneUniforms = (): StoneUniforms => ({
@@ -39,6 +42,7 @@ export const stoneUniforms = (): StoneUniforms => ({
   rough: { value: 0 },
   gridded: { value: 0 },
   solid: { value: -1 },
+  broken: { value: -1 },
 });
 
 const COLORS = {
@@ -68,6 +72,18 @@ const SCATTER = 0.12;
 /** 飛行途中最多少畫多少線（0～1）。 */
 const MISSING = 0.65;
 
+/** 一塊碎石多大，以身高為 1。 */
+const CHUNK = 0.15;
+/** 掉下來多快（公尺／秒²）；比真的慢一點，才看得清楚。 */
+const GRAVITY = 7;
+/** 裂縫最後多寬，以一塊碎石為 1。 */
+const CRACK_WIDTH = 0.07;
+/** 每一塊最多晚幾秒才掉；撞到地上之後，彈一下要幾秒。 */
+const STAGGER = 0.3;
+const HOP = 0.16;
+/** 堆成一堆之後，還有原本的幾成高。 */
+const HEAP = 0.3;
+
 const NOISE = /* glsl */ `
   float hash( vec3 p ) {
     p = fract( p * vec3( 0.1031, 0.1030, 0.0973 ) );
@@ -83,6 +99,62 @@ const NOISE = /* glsl */ `
       mix( mix( hash( cell ), hash( cell + o.yxx ), f.x ), mix( hash( cell + o.xyx ), hash( cell + o.yyx ), f.x ), f.y ),
       mix( mix( hash( cell + o.xxy ), hash( cell + o.yxy ), f.x ), mix( hash( cell + o.xyy ), hash( cell + o.yyy ), f.x ), f.y ),
       f.z );
+  }`;
+
+/**
+ * 石頭碎掉：把空間隨機切成一塊一塊，同一塊裡的頂點一起掉下來、一起轉。
+ * 開始掉之前，只在兩塊的交界畫出裂縫；開始掉了，跨在兩塊之間的三角形會被拉長，就不畫了。
+ */
+const CHUNKS = /* glsl */ `
+  uniform float broken;
+  /** 屬於哪一塊；三個頂點不同塊時，vChunkAround 會在中間變來變去。 */
+  flat varying vec3 vChunk;
+  varying vec3 vChunkAround;
+  /** 還沒掉之前在哪裡，以一塊碎石為 1。 */
+  varying vec3 vChunkAt;
+  varying float vFalling;
+  /** 離這裡最近的那一塊的中心；border：離交界多近，0 = 就在交界上。 */
+  vec3 chunkAt( vec3 at, out float border ) {
+    vec3 home = floor( at );
+    vec3 found = home;
+    float nearest = 1000.0;
+    float second = 1000.0;
+    for ( int x = - 1; x <= 1; x ++ ) for ( int y = - 1; y <= 1; y ++ ) for ( int z = - 1; z <= 1; z ++ ) {
+      vec3 cell = home + vec3( x, y, z );
+      vec3 middle = cell + vec3( hash( cell ), hash( cell + 17.0 ), hash( cell + 41.0 ) );
+      float away = distance( at, middle );
+      if ( away < nearest ) { second = nearest; nearest = away; found = middle; }
+      else second = min( second, away );
+    }
+    border = second - nearest;
+    return found;
+  }`;
+
+const BREAK = /* glsl */ `
+  ${CHUNKS}
+  vec3 turned( vec3 v, vec3 axis, float angle ) {
+    return v * cos( angle ) + cross( axis, v ) * sin( angle ) + axis * dot( axis, v ) * ( 1.0 - cos( angle ) );
+  }
+  void crumble( inout vec3 at, inout vec3 facing ) {
+    float size = span.y * ${CHUNK.toFixed(3)};
+    float border;
+    vChunkAt = at / size;
+    vChunk = chunkAt( vChunkAt, border );
+    vChunkAround = vChunk;
+    vec3 middle = vChunk * size;
+    vec3 luck = vec3( hash( vChunk * 9.0 ), hash( vChunk * 9.0 + 17.0 ), hash( vChunk * 9.0 + 41.0 ) );
+    float falling = max( 0.0, broken - ${CRUMBLE.fall.from.toFixed(2)} - luck.x * ${STAGGER.toFixed(2)} );
+    vFalling = step( 0.0001, falling );
+    // 原本在上面的，掉下來還是在上面，才會堆成一堆。
+    float landed = min( middle.y, size * 0.4 + middle.y * ${HEAP.toFixed(2)} );
+    float landing = sqrt( 2.0 * ( middle.y - landed ) / ${GRAVITY.toFixed(1)} );
+    float hop = clamp( ( falling - landing ) / ${HOP.toFixed(2)}, 0.0, 1.0 );
+    float height = max( landed, middle.y - 0.5 * ${GRAVITY.toFixed(1)} * falling * falling ) + sin( hop * PI ) * size * 0.2;
+    float roll = smoothstep( 0.0, landing + ${HOP.toFixed(2)}, falling );
+    vec3 axis = normalize( luck - 0.5 + vec3( 0.001 ) );
+    float angle = ( luck.y - 0.5 ) * 2.6 * roll;
+    at = vec3( middle.x + ( luck.z - 0.5 ) * size * 1.8 * roll, height, middle.z + ( luck.y - 0.5 ) * size * roll ) + turned( at - middle, axis, angle );
+    facing = turned( facing, axis, angle );
   }`;
 
 const VERTEX = /* glsl */ `
@@ -104,6 +176,9 @@ const VERTEX = /* glsl */ `
   varying float vChance;
   varying vec3 vGrain;
   ${NOISE}
+  #ifdef BREAKS
+    ${BREAK}
+  #endif
   void main() {
     #include <beginnormal_vertex>
     #include <morphinstance_vertex>
@@ -131,9 +206,12 @@ const VERTEX = /* glsl */ `
       vChance = hash( piece + 71.0 );
       world.xyz += ( vec3( hash( piece ), hash( piece + 17.0 ), hash( piece + 41.0 ) ) - 0.5 ) * vFlying * ${(SCATTER * 2).toFixed(2)};
     #endif
-    vec4 seen = viewMatrix * world;
     vFacing = transformedNormal;
-    vFacing.xy = lean * vFacing.xy;
+    vFacing.xy = lean * vFacing.xy; // 鏡頭是平視正前方，所以和 world 的方向一樣
+    #ifdef BREAKS
+      if ( broken >= 0.0 ) crumble( world.xyz, vFacing );
+    #endif
+    vec4 seen = viewMatrix * world;
     #ifdef OUTLINED
       seen.xyz += normalize( vFacing ) * - seen.z * ${LINE_WIDTH};
     #endif
@@ -195,12 +273,21 @@ const MASK = /* glsl */ `
 const STONE = /* glsl */ `
   ${FRAGMENT_HEAD}
   ${PICTURE}
+  ${CHUNKS}
   uniform vec3 pale;
   uniform vec3 dark;
   uniform vec3 ink;
   void main() {
     float depth = stoneDepth();
     if ( depth < 0.0 ) discard;
+    if ( broken >= 0.0 && distance( vChunk, vChunkAround ) > 0.001 ) {
+      if ( vFalling > 0.0 ) discard;
+      float border;
+      vec3 chunk = chunkAt( vChunkAt, border );
+      // 每一塊周圍的裂縫先後出現，越來越寬；邊緣不要太直。
+      float open = smoothstep( 0.0, 0.3, broken - hash( chunk * 5.0 ) * ${(CRUMBLE.crack - 0.3).toFixed(2)} );
+      if ( border < open * ${CRACK_WIDTH.toFixed(3)} * ( 0.4 + 1.2 * noise( vGrain * 60.0 ) ) ) discard;
+    }
     #ifdef OUTLINED
       gl_FragColor = vec4( ink, 1.0 );
     #else
@@ -215,7 +302,7 @@ const STONE = /* glsl */ `
       tone = tone * ( 0.84 + 0.22 * grain ) * ( 1.0 - 0.5 * crack );
       // 正在變成石頭的邊緣，顏色深一點。
       tone *= mix( 0.55, 1.0, smoothstep( 0.0, 0.035, depth ) );
-      gl_FragColor = vec4( mix( dark, pale, clamp( tone, 0.0, 1.0 ) ) , 1.0 );
+      gl_FragColor = vec4( mix( dark, pale, clamp( tone, 0.0, 1.0 ) ), 1.0 );
     #endif
     #include <tonemapping_fragment>
     #include <colorspace_fragment>
@@ -285,7 +372,7 @@ export function surfaceMaterial({ uniforms, unit }: Making, original: Painted, k
     name: `stone-${kind}`,
     side: kind === 'outline' ? BackSide : (original.side as Side),
     transparent: isGrid,
-    defines: { ...(picture ? { PICTURED: '' } : {}), ...(kind === 'outline' ? { OUTLINED: '' } : {}) },
+    defines: { ...(picture ? { PICTURED: '' } : {}), ...(kind === 'outline' ? { OUTLINED: '' } : {}), ...(isGrid ? {} : { BREAKS: '' }) },
     vertexShader: VERTEX,
     fragmentShader: isGrid ? BODY : STONE,
     uniforms: {

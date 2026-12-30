@@ -26,8 +26,8 @@ const noise = new Noise();
 
 let seating: Seating = new Map();
 const seats = new Map<number, Seat>();
-/** 已經收到回覆，還在演離開的動作；位子已經讓出來了。 */
-const departing = new Set<Seat>();
+/** 已經收到回覆，還在演離開的動作，和他是哪個 session；位子已經讓出來了。 */
+const departing = new Map<Seat, number>();
 let drawing: ReturnType<typeof setInterval> | undefined;
 restart();
 
@@ -43,11 +43,11 @@ function open(slot: number, session: Waiting): Seat {
   return seat;
 }
 
-function close(slot: number): void {
+function close(slot: number, id: number): void {
   const seat = seats.get(slot);
   seats.delete(slot);
   seat?.leave();
-  if (seat?.departing) departing.add(seat);
+  if (seat?.departing) departing.set(seat, id);
 }
 
 window.bridge.onWaiting((waiting) => {
@@ -55,7 +55,10 @@ window.bridge.onWaiting((waiting) => {
   seating = seatWaiting(before, waiting);
   if ([...before.values()].some(({ id }) => !waiting.some((session) => session.id === id))) patience.answered();
   // 換了人就換一個角色；視窗被別的程式關掉時，重新打開。
-  for (const [slot, seat] of seats) if (seat.closed || seating.get(slot)?.id !== before.get(slot)?.id) close(slot);
+  for (const [slot, seat] of seats) {
+    const { id } = before.get(slot)!;
+    if (seat.closed || seating.get(slot)?.id !== id) close(slot, id);
+  }
   const missing = waiting.length - seating.size;
   const speaker = Math.min(...seating.keys());
   for (const [slot, session] of seating) {
@@ -64,6 +67,10 @@ window.bridge.onWaiting((waiting) => {
     seat.label(session.name, slot === speaker && missing > 0 ? `另外還有 ${missing} 個在等你` : '');
   }
   draw();
+});
+
+window.bridge.onAnswered(({ id, refused }) => {
+  for (const [seat, session] of departing) if (session === id) seat.answered(refused);
 });
 
 /** 下一個出現的人從頭開始等；測試模式可以跳過前面 3 分鐘，直接看最後會怎樣。 */
@@ -97,8 +104,9 @@ function draw(): void {
 function play(delta: number): void {
   const [first] = seats.values(); // Map 照加入的順序排，第一個就是等最久的
   if (first?.visible) patience.update(delta);
-  for (const seat of departing) {
-    seat.update(delta, PEEKING);
+  for (const seat of departing.keys()) {
+    const sound = seat.update(delta, PEEKING);
+    if (sound) noise.play(sound, 1);
     if (!seat.departing) departing.delete(seat);
   }
   if (seats.size + departing.size === 0) draw(); // 最後一個也演完離開了

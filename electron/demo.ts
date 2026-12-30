@@ -1,9 +1,10 @@
 /** 測試模式（npm run demo）：不看真的 session，假裝有人在等你授權，用系統匣的選單控制。 */
-import { SOURCES, type Waiting } from '../shared/windows.ts';
+import { type Reply, SOURCES, type Waiting } from '../shared/windows.ts';
 import type { Sessions } from './sessions.ts';
 
 export class DemoSessions {
   private waiting: readonly Waiting[] = [];
+  private answered: readonly Reply[] = [];
   private count = 0;
 
   /** 多一個在等。每種程式輪流，才看得到 models.json 指定的每個模型，還沒接上的也可以。 */
@@ -14,11 +15,16 @@ export class DemoSessions {
   }
 
   /** 等最久的那個得到回覆。 */
-  answer(): void {
-    this.waiting = this.waiting.slice(1);
+  answer(refused = false): void {
+    const [first, ...others] = this.waiting;
+    if (!first) return;
+    this.waiting = others;
+    this.answered = [...this.answered, { id: first.id, refused }];
   }
 
   read(): Sessions {
-    return { total: this.waiting.length, waiting: this.waiting };
+    const { waiting, answered } = this;
+    this.answered = [];
+    return { total: waiting.length, waiting, answered };
   }
 }

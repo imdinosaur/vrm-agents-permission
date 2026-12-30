@@ -23,3 +23,11 @@ export interface Waiting {
   readonly source: Source;
   readonly name: string;
 }
+
+/** 剛剛確定的回覆；會比「不在等了」晚一點點才知道。 */
+export interface Reply {
+  /** 哪個 session。 */
+  readonly id: number;
+  /** 拒絕；分不出來時當作允許。 */
+  readonly refused: boolean;
+}

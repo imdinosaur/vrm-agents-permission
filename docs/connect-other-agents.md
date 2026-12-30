@@ -63,10 +63,10 @@ Antigravity 狀態列 ────┘
 
 | 檔案 | 內容 |
 |---|---|
-| `shared/windows.ts` | `Waiting.id` 從 `number` 改成 `string`，不同來源才不會撞號：`claude:1234`、`codex:thr_123`、`antigravity:…` |
+| `shared/windows.ts` | `Waiting.id`、`Reply.id` 從 `number` 改成 `string`，不同來源才不會撞號：`claude:1234`、`codex:thr_123`、`antigravity:…` |
 | `electron/sessions.ts`、`test/seating.test.ts`、`test/sessions.test.ts` | 跟著改成字串 |
 | `electron/reports.ts`（新） | 讀回報檔，同一個 session 的好幾個請求合成一個角色；壞掉的檔案略過；太舊的刪掉（見[殘留的回報檔](#殘留的回報檔)） |
-| `electron/main.ts` 的 `watchSessions` | 合併兩邊的名單；系統匣的數字也要算進去 |
+| `electron/main.ts` 的 `watchSessions` | 合併兩邊的名單；系統匣的數字也要算進去；`answered` 也要合併，分不出拒絕時給 `refused: false` |
 | `reporters/codex.mjs`（新） | Codex 的 hooks 執行這個 |
 | `reporters/antigravity.mjs`（新） | Antigravity 的狀態列執行這個 |
 | `test/reports.test.ts`、`test/reporters.test.ts`（新） | 用假的 stdin 測每一種事件 |
@@ -244,6 +244,16 @@ appendFileSync(process.argv[2], `${JSON.stringify({ at: Date.now(), ppid: proces
 | 11.7 | 指令跑完；`PostToolUse` hook |
 
 拒絕時狀態也是馬上變回來，但從頭到尾沒有 hook。
+
+要分辨允許和拒絕，看對話紀錄（`electron/replies.ts`）。同一版實際拒絕三次：
+
+| 怎麼拒絕 | 狀態改變（毫秒） | 紀錄出現 `toolDenialKind: "user-rejected"`（毫秒） |
+|---|---|---|
+| 按 Esc | 74 | 193 |
+| 選 No | 18 | 133 |
+| 子代理的請求，選 No | 19 | 142，寫在 `<sessionId>/subagents/agent-*.jsonl` |
+
+允許的紀錄要等工具跑完才寫，所以做法是：一小段時間內沒有看到拒絕，就當作允許。
 
 ## 資料來源
 

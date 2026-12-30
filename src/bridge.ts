@@ -1,9 +1,11 @@
-import type { Waiting } from '../shared/windows';
+import type { Reply, Waiting } from '../shared/windows';
 
 /** 由 electron/preload.cjs 提供；name：window.open 時取的名稱。 */
 interface Bridge {
   /** 誰在等授權；一開始和每次有變化時都會收到完整的名單。 */
   onWaiting(listen: (waiting: readonly Waiting[]) => void): void;
+  /** 有人的回覆確定是允許還是拒絕了；一定在他離開名單之後。 */
+  onAnswered(listen: (reply: Reply) => void): void;
   catchMouse(name: string, on: boolean): void;
   grab(name: string): void;
   release(name: string): void;

@@ -88,9 +88,10 @@ function watchSessions(page: BrowserWindow, icon: Tray, reader: { read(): Sessio
     const newTip = `${NAME}：${sessions.total} 個 session，${sessions.waiting.length} 個等你授權`;
     if (newTip !== tip) icon.setToolTip((tip = newTip));
     const now = JSON.stringify(sessions.waiting);
-    if (now === waiting && !always) return;
+    if (now !== waiting || always) page.webContents.send('waiting', sessions.waiting);
     waiting = now;
-    page.webContents.send('waiting', sessions.waiting);
+    // 要在名單之後，網頁才知道是哪個角色在等著離開。
+    for (const reply of sessions.answered) page.webContents.send('answered', reply);
   };
   page.webContents.on('did-finish-load', () => {
     look(true);
@@ -107,7 +108,8 @@ function startDemo(page: BrowserWindow): { readonly sessions: DemoSessions; read
     sessions,
     menu: [
       { label: '再觸發一個', click: () => sessions.ask() },
-      { label: '模擬回覆（等最久的離開）', click: () => sessions.answer() },
+      { label: '模擬允許（等最久的離開）', click: () => sessions.answer() },
+      { label: '模擬拒絕（等最久的離開）', click: () => sessions.answer(true) },
       { label: '每次都有殘影（從頭開始）', type: 'checkbox', click: ({ checked }) => void page.loadURL(checked ? `${PAGE}?trail` : PAGE) },
       { label: '直接等到最後（從頭開始）', click: () => void page.loadURL(`${PAGE}?stone`) },
       { type: 'separator' },

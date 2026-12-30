@@ -65,7 +65,14 @@ const thud: Voice = (context, out, at) => {
   tone(context, envelope(context, out, at + 0.36, 0.5, 0.004, 0.2), 'sine', at + 0.36, 0.21, [110, 45]);
 };
 
-export const VOICES: Readonly<Record<Sound, Voice>> = { shout, bell, knock, step, thud };
+/** 石頭裂開、碎成一堆：大大小小的石塊接連掉下來。 */
+const crumble: Voice = (context, out, at) => {
+  for (const [late, pitch, volume] of [[0, 900, 0.4], [0.07, 620, 0.35], [0.2, 210, 0.9], [0.27, 340, 0.6], [0.33, 170, 1], [0.41, 420, 0.5], [0.48, 250, 0.7], [0.58, 520, 0.35], [0.7, 380, 0.25]] as const) {
+    tone(context, envelope(context, out, at + late, volume, 0.002, 0.09), 'triangle', at + late, 0.1, [pitch, pitch * 0.4]);
+  }
+};
+
+export const VOICES: Readonly<Record<Sound, Voice>> = { shout, bell, knock, step, thud, crumble };
 
 /** 聲音都是現場合成的，不用音檔。第一次要發出聲音時才打開，沒有人在吵時暫停，不佔著喇叭。 */
 export class Noise {

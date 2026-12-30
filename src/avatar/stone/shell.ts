@@ -95,10 +95,11 @@ export class Shell {
     }
     if (!shown) return;
     const isGrid = this.uniforms.gridded.value > 0;
+    const isWhole = this.uniforms.broken.value < 0;
     const { value: risen } = this.uniforms.risen;
     for (const { source, mesh, kind } of this.layers) {
-      // 飛行途中網格會拉得很開，不用擋住後面的線。
-      mesh.visible = kind === 'stone' ? this.uniforms.stony.value > 0 : kind === 'mask' ? risen === 0 || risen === 1 : isGrid;
+      // 飛行途中網格會拉得很開，不用擋住後面的線；碎掉之後，碎片已經不在本尊的位置了。
+      mesh.visible = kind === 'stone' ? this.uniforms.stony.value > 0 : kind === 'mask' ? isWhole && (risen === 0 || risen === 1) : isGrid;
       mesh.matrix.copy(source.matrixWorld);
       mesh.matrixWorldNeedsUpdate = true;
     }

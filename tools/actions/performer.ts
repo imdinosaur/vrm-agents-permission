@@ -21,6 +21,9 @@ const SETTLE = 20;
 /** 找聲音的時間點時，每隔幾秒看一次；要比兩個聲音的間隔短。 */
 const SCAN = 1 / 60;
 
+/** 擺好姿勢和鏡頭；down：整個人往下移多少公尺。 */
+type Stand = (pose: Pose, step: number, down: number) => void;
+
 /** 在一張畫布上反覆演同一個動作；擺姿勢的方式和 src/seat.ts 一樣，只是時間可以拉來拉去。 */
 export class Performer {
   playing = true;
@@ -100,7 +103,7 @@ export class Performer {
   }
 
   private get stony(): boolean {
-    return this.entry.act === 'petrified' || this.entry.act === 'restored';
+    return ['petrified', 'restored', 'crumbled'].includes(this.entry.act);
   }
 
   private get size(): Size {
@@ -136,23 +139,30 @@ export class Performer {
     const { framing } = this;
     const stage = this.stageOf(framing);
     const lowered = (1 - riseAt(this.entry, this.time)) * hidingDepth(this.avatar.bust, framing);
-    const stand = (pose: Pose, step: number, down: number) => {
+    const stand: Stand = (pose, step, down) => {
       aim(this.camera, this.size, framing, pose.step.along * this.avatar.bust.leg);
       this.avatar.update(step, this.camera, pose, down);
     };
+    if (this.entry.act === 'crumbled') {
+      this.lieDown(stage, stand);
+      return this.stone.crumble(this.time);
+    }
     if (this.entry.act === 'restored') return this.restore(delta, stage, lowered, stand);
     if (this.stone.frozen && this.time < PETRIFY.creep.to) this.stone.reset(); // 往回拉，或從頭開始
     if (!this.stone.frozen) stand(ACTS[this.entry.act].pose(this.time, stage), delta, lowered);
     if (this.entry.act === 'petrified') this.stone.petrify(this.time, lowered);
   }
 
-  private restore(delta: number, stage: Stage, lowered: number, stand: (pose: Pose, step: number, down: number) => void): void {
-    if (this.time < RESTORE.cheer && !this.stone.frozen) {
-      // 從躺好的石頭開始；表情是慢慢變的，要演一小段才會到位。
-      const stiff = ACTS.petrified.pose(PETRIFY.creep.to, stage);
-      for (let warmed = 0; warmed < 1; warmed += STEP) stand(stiff, STEP, 0);
-      this.stone.petrify(PETRIFY.still + STEP, 0);
-    }
+  /** 從躺好的石頭開始；表情是慢慢變的，要演一小段才會到位。 */
+  private lieDown(stage: Stage, stand: Stand): void {
+    if (this.stone.frozen || !this.stone.ready) return;
+    const stiff = ACTS.petrified.pose(PETRIFY.creep.to, stage);
+    for (let warmed = 0; warmed < 1; warmed += STEP) stand(stiff, STEP, 0);
+    this.stone.petrify(PETRIFY.still + STEP, 0);
+  }
+
+  private restore(delta: number, stage: Stage, lowered: number, stand: Stand): void {
+    if (this.time < RESTORE.cheer) this.lieDown(stage, stand);
     this.stone.restore(this.time);
     if (!this.stone.frozen) stand(ACTS.restored.pose(this.time - RESTORE.cheer, stage), delta, lowered);
   }
