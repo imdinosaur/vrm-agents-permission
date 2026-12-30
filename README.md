@@ -27,6 +27,14 @@ npm run demo
 npm run demo avatar.vrm
 ```
 
+想把每個動作排在一起看，不用等它輪到：
+
+```sh
+npm run actions
+```
+
+會在瀏覽器打開一個網頁。點一下可以放大，拖時間軸停在任何一格、放慢、聽聲音、加上殘影；右上角可以換模型。改了程式會馬上更新，看完在終端機按 `Ctrl+C` 結束。
+
 - 不用安裝 hooks、不會改 Claude Code 的設定，也不用開著 `vrm-agents`。
 - **什麼時候出現**：要用工具、計畫等你核准、子代理要授權。Claude 問你問題，或做完了等你說話，都不算。
 - **沒有回應時**：
@@ -86,6 +94,7 @@ Claude Code 會把每個 session 的狀態寫在 `~/.claude/sessions/`，等授�
 - `src/avatar/afterimage/`：殘影。多久留一個、隔多遠在 `trail.ts` 最上面，顏色在 `materials.ts` 的 `PALETTE`，機率是 `src/main.ts` 的 `TRAIL_CHANCE`。
 - `src/avatar/stone/`：一直不回覆，最後會怎樣。第幾次出現時開始是 `src/patience.ts` 的 `STONE_TURN`，每一段幾秒在 `timing.ts`，顏色和網格在 `materials.ts`。
 - `src/avatar/painted.ts`：殘影和石頭共用，從模型的材質讀出顏色和透明度。
+- `tools/actions/`：動作一覽的網頁，不會放進程式裡。卡片照 `src/patience.ts` 的 `TURNS` 自動產生；新增動作時，要在 `list.ts` 的 `ABOUT` 寫上名稱和說明。
 - `src/entrance.ts`：冒出來和縮下去。換動作、改變視窗大小都在縮下去、看不見的時候做。
 - `src/view.ts`：角色多大、螢幕下緣切在身體的哪裡。
 - `src/noise.ts`：聲音，都是程式合成的，沒有音檔。

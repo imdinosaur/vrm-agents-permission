@@ -1,0 +1,69 @@
+/** 動作一覽要放哪些：照 src/patience.ts 輪流的順序，實際看得到什麼就有什麼。 */
+import type { ActName, Sound } from '../../src/avatar/calling';
+import { PETRIFY, RESTORE } from '../../src/avatar/stone/timing';
+import { backOut, DUCK, PAUSE, RISE, SHOWN } from '../../src/entrance';
+import { PATIENCE, STONE_TURN, TURN, TURNS } from '../../src/patience';
+import type { Shot } from '../../src/view';
+
+/** 新增動作時少寫了這裡，型別檢查會提醒。 */
+const ABOUT: Readonly<Record<ActName, { readonly name: string; readonly about: string }>> = {
+  peeking: { name: '探頭', about: '先露出眼睛偷看，再冒出頭來揮揮手。' },
+  hopping: { name: '跳著喊', about: '連跳兩下、張嘴喊你，再停下來看你有沒有反應。' },
+  swaying: { name: '左右搖', about: '舉起雙手大幅搖晃，像在搖鈴。' },
+  knocking: { name: '拍螢幕', about: '雙手輪流拍三下，再瞪著你等一下。' },
+  dashing: { name: '跑來跑去', about: '從螢幕外衝進來，中間跳一下，衝出另一邊再折返。' },
+  dancing: { name: '跳舞', about: '跳街舞，邊跳邊往旁邊移動。' },
+  petrified: { name: '變成石頭', about: '伸出手、發抖、僵住，從腳開始變成石頭，倒在地上。' },
+  restored: { name: '重組回來', about: '石頭掃成網格，重新站起來，變回原本的樣子，開心地跳一下。' },
+};
+
+export const SOUND_NAMES: Readonly<Record<Sound, string>> = { shout: '喊聲', bell: '鈴聲', knock: '敲玻璃', step: '腳步聲', thud: '倒地聲' };
+
+/** 看得到的一種樣子；同一個動作，全身和上半身分開算。 */
+export interface Entry {
+  readonly act: ActName;
+  readonly shot: Shot;
+  readonly name: string;
+  readonly about: string;
+  /** 什麼時候會看到。 */
+  readonly when: string;
+  /** 冒出來要多久（秒）；0 = 一開始就在。 */
+  readonly rise: number;
+  /** 第幾秒開始縮下去、要多久；Infinity = 不會縮下去。 */
+  readonly shown: number;
+  readonly duck: number;
+  /** 演一輪多久（秒），包含縮下去之後停頓的時間。 */
+  readonly length: number;
+}
+
+const entry = (act: ActName, shot: Shot, when: string, times: Partial<Pick<Entry, 'rise' | 'shown' | 'duck' | 'length'>> = {}): Entry => {
+  const { rise = RISE, shown = SHOWN, duck = DUCK } = times;
+  return { act, shot, ...ABOUT[act], when, rise, shown, duck, length: times.length ?? shown + duck + PAUSE };
+};
+
+const loud = (): Entry[] => {
+  const turns = new Map<string, { readonly act: ActName; readonly shot: Shot; readonly at: number[] }>();
+  TURNS.forEach(({ act, whole }, index) => {
+    const shot = whole ? 'whole' : 'half';
+    const one = turns.get(act + shot) ?? { act, shot, at: [] };
+    turns.set(act + shot, one);
+    one.at.push(index + 1);
+  });
+  return [...turns.values()].map(({ act, shot, at }) => entry(act, shot, `第 ${at.join('、')} 次`));
+};
+
+/** 約幾分鐘後變成石頭。 */
+export const STONE_MINUTES = Math.round((PATIENCE + (STONE_TURN - 1) * TURN) / 60);
+
+export const ENTRIES: readonly Entry[] = [
+  entry('peeking', 'peek', `前 ${PATIENCE} 秒`, { shown: PATIENCE }),
+  ...loud(),
+  entry('petrified', 'whole', `約 ${STONE_MINUTES} 分鐘後`, { shown: Infinity, length: PETRIFY.still + 1.5 }),
+  entry('restored', 'whole', '變成石頭後收到回覆', { rise: 0, shown: RESTORE.duck, duck: RESTORE.end - RESTORE.duck }),
+];
+
+/** 第 seconds 秒露出多少：0 = 完全看不見，1 = 站好；和 Entrance 演出來的一樣。 */
+export function riseAt({ rise, shown, duck }: Entry, seconds: number): number {
+  const share = seconds >= shown ? 1 - (seconds - shown) / duck : rise === 0 ? 1 : Math.min(1, seconds / rise);
+  return share <= 0 ? 0 : backOut(share);
+}

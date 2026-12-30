@@ -1,0 +1,201 @@
+:root {
+  color-scheme: light dark;
+  --page: light-dark(#f1f2f3, #17191c);
+  --ink: light-dark(#1d2125, #e8eaec);
+  --soft: light-dark(#59626b, #9aa4ae);
+  --line: light-dark(#cdd2d6, #383d43);
+  --accent: light-dark(#b3261e, #ff8a7d); /* 和名牌一樣的紅 */
+  /* 角色實際上是疊在桌面上的，用桌布那種中間的亮度，深色和淺色的衣服都看得清楚。 */
+  --desktop: linear-gradient(170deg, #5f7d96, #a3b1b6 70%, #c4bfb2);
+}
+body {
+  margin: 0;
+  padding: 20px 24px 40px;
+  background: var(--page);
+  color: var(--ink);
+  font: 14px/1.5 system-ui, 'Microsoft JhengHei', 'Noto Sans TC', sans-serif;
+}
+h1,
+h2,
+p {
+  margin: 0;
+}
+h1 {
+  font-size: 22px;
+}
+header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 20px;
+  margin-bottom: 18px;
+}
+header p {
+  flex: 1 1 24em;
+  color: var(--soft);
+}
+button,
+select {
+  padding: 5px 12px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+select {
+  background: var(--page);
+}
+button:hover,
+select:hover {
+  border-color: var(--soft);
+}
+:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+[hidden] {
+  display: none !important;
+}
+
+#acts {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(290px, 1fr));
+  gap: 22px 16px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.act {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 0 10px;
+  width: 100%;
+  padding: 0;
+  border: 0;
+  text-align: left;
+}
+.frame,
+.stage {
+  overflow: hidden;
+  aspect-ratio: 16 / 9;
+  background: var(--desktop);
+}
+.frame {
+  grid-column: 1 / -1;
+  margin-bottom: 8px;
+  border-radius: 8px;
+}
+.act:hover .frame {
+  outline: 2px solid var(--accent);
+}
+canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+.act strong {
+  font-size: 16px;
+}
+.act code,
+h2 code {
+  color: var(--soft);
+  font: 12px/1.5 ui-monospace, Consolas, monospace;
+}
+.act code {
+  align-self: center;
+}
+.act small {
+  grid-column: 1 / -1;
+  color: var(--soft);
+  font-size: 13px;
+}
+
+dialog {
+  box-sizing: border-box;
+  width: min(94vw, (100vh - 210px) * 16 / 9);
+  min-width: min(94vw, 420px);
+  max-width: none;
+  max-height: none;
+  padding: 0;
+  overflow: hidden;
+  border: 0;
+  border-radius: 10px;
+  background: var(--page);
+  color: inherit;
+}
+dialog::backdrop {
+  background: #0009;
+}
+.about,
+.timeline,
+.options {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding: 0 18px;
+}
+.about {
+  padding-top: 14px;
+}
+.about p {
+  flex: 1 1 16em;
+  color: var(--soft);
+}
+h2 {
+  font-size: 18px;
+}
+.timeline {
+  flex-wrap: nowrap;
+  gap: 14px;
+  padding-top: 12px;
+}
+.main {
+  min-width: 5em;
+  border-color: var(--accent);
+  color: var(--accent);
+}
+.track {
+  position: relative;
+  flex: 1;
+  padding-top: 8px;
+}
+#time {
+  display: block;
+  width: 100%;
+  height: 16px;
+  margin: 0;
+  accent-color: var(--accent);
+}
+/* 把手寬 16px，走到底時中心離邊緣還有 8px，記號要對齊把手的中心。 */
+#beats {
+  position: absolute;
+  inset: 0 8px auto;
+  height: 7px;
+}
+#beats i {
+  position: absolute;
+  width: 2px;
+  height: 7px;
+  margin-left: -1px;
+  background: var(--soft);
+}
+#clock {
+  min-width: 8.5em;
+  color: var(--soft);
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+.options {
+  gap: 8px 20px;
+  padding-block: 12px 16px;
+}
+.options label:has(:disabled) {
+  opacity: 0.5;
+}
+#heard {
+  margin-left: auto;
+  color: var(--soft);
+}

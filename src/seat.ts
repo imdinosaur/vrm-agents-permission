@@ -1,4 +1,4 @@
-import { DirectionalLight, HemisphereLight, MathUtils, type Object3D, PerspectiveCamera, Scene } from 'three';
+import { MathUtils, type Object3D, PerspectiveCamera, Scene } from 'three';
 import { WINDOW, windowName } from '../shared/windows';
 import { Trail } from './avatar/afterimage/trail';
 import { Avatar } from './avatar/avatar';
@@ -12,6 +12,7 @@ import { backOut, Entrance, SHOWN } from './entrance';
 import { blocks } from './models';
 import type { Painter } from './painter';
 import { type Mood, STONE_TURN } from './patience';
+import { createLights } from './scene/lights';
 import css from './style.css?inline';
 import { aim, exitsOf, type Framing, framingOf, hidingDepth, type Shot } from './view';
 
@@ -96,9 +97,7 @@ export class Seat {
       this.home = await frame.expand(big);
     });
 
-    const sun = new DirectionalLight('#fff4e5', 2.4);
-    sun.position.set(3, 6, 4.5);
-    this.scene.add(sun, new HemisphereLight('#ffffff', '#d5c8b8', 1.5));
+    this.scene.add(...createLights());
   }
 
   /** 視窗已經被關掉，不能再用了。 */

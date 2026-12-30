@@ -25,7 +25,8 @@ export function modelPicker(upload: Upload): (source: Source) => Promise<RigFact
   };
 }
 
-async function load(name: string, upload: Upload): Promise<RigFactory> {
+/** 讀 models 資料夾裡的一個模型。 */
+export async function load(name: string, upload: Upload): Promise<RigFactory> {
   const file = await fetch(FOLDER + encodeURIComponent(name));
   if (!file.ok) throw new Error(`讀不到模型 ${name}`);
   return vrmFactory(await file.arrayBuffer(), upload);

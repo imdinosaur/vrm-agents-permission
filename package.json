@@ -7,6 +7,7 @@
   "scripts": {
     "start": "vite build --logLevel warn && electron .",
     "demo": "vite build --logLevel warn && electron . --demo",
+    "actions": "vite --open /tools/actions/",
     "typecheck": "tsc --noEmit",
     "test": "vitest run"
   },
