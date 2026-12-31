@@ -7,6 +7,7 @@ import { Noise } from '../../src/noise';
 import { createPainter } from '../../src/painter';
 import { CREW } from '../../src/company';
 import { PATIENCE, TURN, TURNS } from '../../src/patience';
+import { castOf } from './cast';
 import { ENTRIES, type Entry, SOUND_NAMES, STONE_MINUTES } from './list';
 import { Performer } from './performer';
 import { Troupe } from './troupe';
@@ -63,7 +64,7 @@ function chooseCrew(): number {
   return crew;
 }
 
-/** 選中的模型，後面接著其他的；一起演時每個人用不一樣的。 */
+/** 選中的模型，後面接著其他的；一起演時每個人是不同的角色。 */
 function chooseModels(): readonly [chosen: string, ...others: string[]] {
   // 只要檔名；檔案由 load 讀。
   const names = Object.keys(import.meta.glob('/models/*.vrm')).map((file) => file.slice('/models/'.length));
@@ -72,7 +73,7 @@ function chooseModels(): readonly [chosen: string, ...others: string[]] {
   const picker = find<HTMLSelectElement>('model');
   picker.append(...names.map((name) => new Option(name, name, false, name === chosen)));
   picker.addEventListener('change', () => choose('model', picker.value));
-  return [chosen, ...names.filter((name) => name !== chosen)];
+  return castOf(names, chosen);
 }
 
 function addButton(entry: Entry): { readonly canvases: readonly HTMLCanvasElement[]; readonly frame: HTMLElement; readonly button: HTMLElement } {
