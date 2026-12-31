@@ -23,7 +23,6 @@ const VERTEX = /* glsl */ `
   #include <skinning_pars_vertex>
   uniform mat4 eye;
   uniform mat4 lens;
-  uniform float aside;
   uniform float seconds;
   varying vec3 vFacing;
   varying vec3 vToEye;
@@ -39,7 +38,6 @@ const VERTEX = /* glsl */ `
     #include <morphtarget_vertex>
     #include <skinning_vertex>
     vec4 world = modelMatrix * vec4( transformed, 1.0 );
-    world.x += aside;
     vec4 seen = eye * world;
     #ifdef OUTLINED
       seen.xyz += normalize( transformedNormal ) * - seen.z * ${LINE_WIDTH};
@@ -97,15 +95,13 @@ export interface GhostLook {
   age: number;
   /** 0 = 看不見，1 = 完整。 */
   strength: number;
-  /** 放在本尊右邊多遠（公尺），往左是負的。 */
-  aside: number;
   /** 留下那一刻的鏡頭：在哪裡、看到多大的範圍。鏡頭會跟著本尊跑，不用當時的，殘影看起來就會跟著轉。 */
   readonly eye: Matrix4;
   readonly lens: Matrix4;
 }
 
 type GhostUniforms = Record<'paint' | 'ink' | 'tint', IUniform<Color>> &
-  Record<'strength' | 'aside' | 'seconds' | 'cutoff', IUniform<number>> &
+  Record<'strength' | 'seconds' | 'cutoff', IUniform<number>> &
   Record<'eye' | 'lens', IUniform<Matrix4>> & { picture: IUniform<Texture | null> };
 
 /** 所有殘影共用一份材質，每個殘影要畫之前再換成自己的顏色。 */
@@ -128,7 +124,6 @@ export class GhostMaterial extends ShaderMaterial {
         strength: { value: 1 },
         eye: { value: new Matrix4() },
         lens: { value: new Matrix4() },
-        aside: { value: 0 },
         seconds: { value: 0 },
         picture: { value: picture },
         tint: { value: tint },
@@ -137,7 +132,7 @@ export class GhostMaterial extends ShaderMaterial {
     });
   }
 
-  wear({ age, strength, aside, eye, lens }: Readonly<GhostLook>): void {
+  wear({ age, strength, eye, lens }: Readonly<GhostLook>): void {
     const place = Math.min(age / COOLING, 1) * (PALETTE.length - 1);
     const index = Math.min(Math.floor(place), PALETTE.length - 2);
     const [newer, older] = [PALETTE[index]!, PALETTE[index + 1]!];
@@ -146,7 +141,6 @@ export class GhostMaterial extends ShaderMaterial {
     this.uniforms.strength.value = strength;
     this.uniforms.eye.value.copy(eye);
     this.uniforms.lens.value.copy(lens);
-    this.uniforms.aside.value = aside;
     this.uniforms.seconds.value = age;
     this.uniformsNeedUpdate = true;
   }

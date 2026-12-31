@@ -31,7 +31,7 @@ class FrozenSkeleton extends Skeleton {
 }
 
 export class Ghost {
-  readonly look: GhostLook = { age: 0, strength: 0, aside: 0, eye: new Matrix4(), lens: new Matrix4() };
+  readonly look: GhostLook = { age: 0, strength: 0, eye: new Matrix4(), lens: new Matrix4() };
   private readonly skeletons = new Map<Skeleton, FrozenSkeleton>();
   private readonly copies: readonly { readonly source: Mesh; readonly mesh: Mesh }[];
 
@@ -43,10 +43,9 @@ export class Ghost {
   }
 
   /** 記下本尊現在的位置、姿勢和表情，還有現在的鏡頭，之後在畫面上就不會動。本尊的矩陣要先算好。 */
-  capture(camera: Camera, aside: number): void {
+  capture(camera: Camera): void {
     this.look.eye.copy(camera.matrixWorldInverse);
     this.look.lens.copy(camera.projectionMatrix);
-    this.look.aside = aside;
     for (const skeleton of this.skeletons.values()) skeleton.copy();
     for (const { source, mesh } of this.copies) {
       mesh.matrix.copy(source.matrixWorld);

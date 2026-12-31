@@ -57,9 +57,9 @@ export class Performer {
     return this.time;
   }
 
-  /** 要不要帶著殘影；只演一次的動作實際上不會有。 */
+  /** 要不要帶著殘影；待在原地的動作不會有。 */
   set trailing(on: boolean) {
-    this.trailed = on && !ACTS[this.entry.act].once;
+    this.trailed = on && ACTS[this.entry.act].travels === true;
     if (this.trailed) this.startTrail();
     else this.trail.stop();
   }
@@ -173,12 +173,14 @@ export class Performer {
   }
 
   private startTrail(): void {
-    if (this.time >= this.entry.shown) return this.trail.stop(); // 已經在縮下去了
-    this.trail.start(ACTS[this.entry.act].runs ? 'road' : this.entry.shot === 'peek' ? 'near' : 'wide');
+    const { rise, shown } = this.entry;
+    if (this.time < rise || this.time >= shown) return this.trail.stop(); // 還沒整個冒出來，或已經在縮下去了
+    this.trail.start();
   }
 
   private follow(before: number, delta: number): void {
-    const { shown } = this.entry;
+    const { rise, shown } = this.entry;
+    if (this.trailed && before < rise && this.time >= rise) this.startTrail();
     if (before < shown && this.time >= shown) this.trail.stop();
     this.trail.update(delta);
   }

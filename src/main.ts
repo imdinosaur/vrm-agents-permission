@@ -13,7 +13,7 @@ const FRAME_MS = 1000 / 30;
 const FIRST_VOLUME = 0.3;
 /** 測試模式的選項，寫在網址後面。 */
 const options = new URLSearchParams(location.search);
-/** 每次出現時，有多少機率帶著 Sandevistan 殘影；測試模式可以改成每次都有。 */
+/** 每次出現時，會移動的動作有多少機率帶著 Sandevistan 殘影；測試模式可以改成每次都有。 */
 const TRAIL_CHANCE = options.has('trail') ? 1 : 0.1;
 
 const painter = createPainter({

@@ -19,7 +19,7 @@ npm start
 npm run demo
 ```
 
-一開就假裝有一個 session 在等你授權，不理它就會照平常的時間變大、出聲。在系統匣的圖示按右鍵，可以再觸發一個（`claude`、`codex`、`antigravity` 輪流，用來看 `models.json` 的設定），或模擬允許、拒絕；勾選「每次都有殘影」會從頭開始，每個動作都帶著殘影；選「直接等到最後」可以跳過前面，看一直不回覆最後會怎樣，再用「模擬允許」和「模擬拒絕」看怎麼離開。平常的程式開著時也可以測試。
+一開就假裝有一個 session 在等你授權，不理它就會照平常的時間變大、出聲。在系統匣的圖示按右鍵，可以再觸發一個（`claude`、`codex`、`antigravity` 輪流，用來看 `models.json` 的設定），或模擬允許、拒絕；勾選「移動時都有殘影」會從頭開始，每次跑來跑去和跳舞都帶著殘影；選「直接等到最後」可以跳過前面，看一直不回覆最後會怎樣，再用「模擬允許」和「模擬拒絕」看怎麼離開。平常的程式開著時也可以測試。
 
 想看 `models` 資料夾裡的其他模型，把檔名接在後面，不用改 `models.json`：
 
@@ -93,7 +93,7 @@ Claude Code 會把每個 session 的狀態寫在 `~/.claude/sessions/`，等授�
 - `src/patience.ts`：多久開始吵、多久變到最大、點一下安靜多久、動作的順序。
 - `src/avatar/calling.ts`：待在原地的動作，姿勢和發出聲音的時間點。
 - `src/avatar/moving.ts`：跑來跑去和跳舞，用 `src/avatar/clips/` 的片段做成。片段改自 NVIDIA Kimodo 的範例動作，來源和授權寫在[那裡的說明](src/avatar/clips/README.md)；用 `tools/kimodo.ts` 轉檔。
-- `src/avatar/afterimage/`：殘影。多久留一個、隔多遠在 `trail.ts` 最上面，顏色在 `materials.ts` 的 `PALETTE`，機率是 `src/main.ts` 的 `TRAIL_CHANCE`。
+- `src/avatar/afterimage/`：殘影，和 vrm-agents 的 Sandevistan 一樣，只留在走過的地方，所以待在原地的動作沒有。哪些動作會有是 `Act` 的 `travels`；多久留一個、隔多遠在 `trail.ts` 最上面，顏色在 `materials.ts` 的 `PALETTE`，機率是 `src/main.ts` 的 `TRAIL_CHANCE`。
 - `src/avatar/stone/`：一直不回覆，最後會怎樣。第幾次出現時開始是 `src/patience.ts` 的 `STONE_TURN`，每一段幾秒在 `timing.ts`，顏色和網格在 `materials.ts`。
 - `src/avatar/painted.ts`：殘影和石頭共用，從模型的材質讀出顏色和透明度。
 - `tools/actions/`：動作一覽的網頁，不會放進程式裡。卡片照 `src/patience.ts` 的 `TURNS` 自動產生；新增動作時，要在 `list.ts` 的 `ABOUT` 寫上名稱和說明。

@@ -93,9 +93,9 @@ function open(card: Card): void {
   );
   const kinds = [...new Set(sounds.map(({ sound }) => SOUND_NAMES[sound]))];
   find('heard').textContent = kinds.length > 0 ? `時間軸上的記號：${kinds.join('、')}` : '這個動作沒有聲音';
-  const once = ACTS[entry.act].once === true;
-  trail.disabled = once;
-  find('trailLabel').title = once ? '這個動作實際上不會有殘影' : '';
+  const travels = ACTS[entry.act].travels === true;
+  trail.disabled = !travels;
+  find('trailLabel').title = travels ? '' : '待在原地的動作沒有殘影';
   performer.trailing = trail.checked;
   showPlaying(true);
   if (!dialog.open) dialog.showModal();

@@ -51,6 +51,11 @@ export class Entrance {
     return this.height === 0 ? 0 : backOut(this.height);
   }
 
+  /** 已經整個冒出來了。 */
+  get risen(): boolean {
+    return this.height === 1;
+  }
+
   update(delta: number, wanted: Mood): void {
     this.seconds += delta;
     this.leaving = this.resizing || wanted.turn !== this.mood.turn;

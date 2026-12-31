@@ -64,7 +64,7 @@ function runAt(seconds: number, jumpAt: number): Moment {
 
 /** 慌慌張張地從螢幕外面衝進來，中間跳一下，衝出另一邊，再折返。 */
 export const dashing: Act = {
-  runs: true,
+  travels: true,
   pose(seconds, stage) {
     const { once, jumpAt, rate } = courseOf(stage);
     const time = seconds * rate;
@@ -101,6 +101,7 @@ const DANCE_BEAT = 0.6;
 
 /** 跳街舞，邊跳邊往旁邊移動。 */
 export const dancing: Act = {
+  travels: true,
   pose(seconds) {
     const moment = momentOf(dance, seconds * DANCE_RATE);
     return { bones: bonesOf(moment), expressions: { happy: 1 }, lift: 0, step: { along: moment.along, up: moment.up, turn: 0 } };

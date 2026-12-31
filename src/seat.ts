@@ -65,13 +65,15 @@ export class Seat {
   private farewell: { readonly refused: boolean | null; readonly seconds: number } | null = null;
   /** 已經抽過要不要有殘影的是哪一次出現。 */
   private drawnFor: Mood | null = null;
+  /** 抽中了，等整個人冒出來才開始留殘影。 */
+  private lucky = false;
   /** 平常大小時，身體中心在現在這個視窗的哪裡（像素，從左邊算起）。 */
   private home = WINDOW.width / 2;
   private left = false;
   /** 上一張圖畫的時候，視窗多大。 */
   private painted = '';
 
-  /** slot：第幾個位子，決定視窗放在哪裡；onCalm：佔滿螢幕時被點了一下；trailChance：每次出現時，有多少機率帶著殘影（0～1）。 */
+  /** slot：第幾個位子，決定視窗放在哪裡；onCalm：佔滿螢幕時被點了一下；trailChance：每次出現時，會移動的動作有多少機率帶著殘影（0～1）。 */
   constructor(
     slot: number,
     private readonly painter: Painter,
@@ -249,13 +251,20 @@ export class Seat {
     return { act: 'knocking', whole: false, growth: 1, turn: STONE_TURN - 0.5 };
   }
 
-  /** 每次出現時抽一次，哪個動作都有可能帶著殘影；縮下去時收掉。 */
+  /** 會移動的動作，每次出現時抽一次要不要帶著殘影；縮下去時收掉。 */
   private playTrail(delta: number): void {
-    const { leaving, mood } = this.entrance;
-    if (leaving) this.trail?.stop();
-    else if (mood !== this.drawnFor) {
+    const { leaving, mood, risen } = this.entrance;
+    if (leaving) {
+      this.lucky = false;
+      this.trail?.stop();
+    } else if (mood !== this.drawnFor) {
       this.drawnFor = mood;
-      if (!ACTS[mood.act].once && Math.random() < this.trailChance) this.trail?.start(ACTS[mood.act].runs ? 'road' : this.entrance.big ? 'wide' : 'near');
+      this.lucky = ACTS[mood.act].travels === true && Math.random() < this.trailChance;
+      if (this.lucky) this.trail?.warm();
+    }
+    if (this.lucky && risen) {
+      this.lucky = false;
+      this.trail?.start();
     }
     this.trail?.update(delta);
   }

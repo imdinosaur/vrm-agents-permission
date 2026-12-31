@@ -36,10 +36,8 @@ export interface Beat {
 
 /** 一個動作，和它的聲音：每 period 秒重複一次，Infinity 是只響一次。 */
 export interface Act {
-  /** 會跑過整個螢幕，不是待在原地。 */
-  readonly runs?: true;
-  /** 一輩子只演一次，不會帶著殘影。 */
-  readonly once?: true;
+  /** 會往旁邊移動，不是待在原地；只有這種動作會帶著殘影。 */
+  readonly travels?: true;
   readonly pose: (seconds: number, stage: Stage) => Pose;
   readonly noise?: (stage: Stage) => { readonly period: number; readonly beats: readonly Beat[] };
 }
@@ -234,7 +232,6 @@ const knocking: Act = {
 
 /** 朝你伸出手，越抖越小，最後僵在那裡；變成石頭和倒下由 stone.ts 處理。 */
 const petrified: Act = {
-  once: true,
   pose(t, { chibi }) {
     const alive = 1 - ramp(t, PETRIFY.creep.from, PETRIFY.creep.to);
     const reach = ramp(t, 0.4, 1);
@@ -263,7 +260,6 @@ const petrified: Act = {
 
 /** 從石頭變回來：從僵住的姿勢鬆開，舉起雙手開心地跳一下。 */
 const restored: Act = {
-  once: true,
   pose(t, stage) {
     const { chibi } = stage;
     const stiff = petrified.pose(PETRIFY.creep.to, stage);
@@ -277,7 +273,6 @@ const restored: Act = {
 
 /** 石頭碎掉：姿勢還是僵住的樣子，碎開由 stone.ts 處理。 */
 const crumbled: Act = {
-  once: true,
   pose: (_seconds, stage) => petrified.pose(PETRIFY.creep.to, stage),
   noise: () => ({ period: Infinity, beats: [{ sound: 'crumble', at: CRUMBLE.crack - 0.1 }] }),
 };
