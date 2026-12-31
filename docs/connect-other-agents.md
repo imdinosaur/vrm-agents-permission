@@ -32,7 +32,7 @@
 
 - `electron/` 和 `shared/` 的 `.ts` 由 Electron 直接執行，只會拿掉型別：不能用 `enum`、建構子的參數屬性，互相 import 要寫 `.ts` 副檔名。`test/electronFiles.test.ts` 會檢查。
 - 註解、測試名稱和 README 用繁體中文，註解寫「為什麼」。
-- 每次改完跑 `npm run typecheck` 和 `npm test`，再用 `npm start` 實際看。
+- 每次改完跑 `pnpm typecheck` 和 `pnpm test`，再用 `pnpm start` 實際看。
 
 ## 做法：回報檔
 

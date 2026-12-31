@@ -1,4 +1,4 @@
-/** 動作一覽：把角色會做的每個動作排在一起看。只在開發時用（npm run actions），不會放進程式裡。 */
+/** 動作一覽：把角色會做的每個動作排在一起看。只在開發時用（pnpm actions），不會放進程式裡。 */
 import { Avatar } from '../../src/avatar/avatar';
 import { ACTS } from '../../src/avatar/calling';
 import { blocks, load } from '../../src/models';

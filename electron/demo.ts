@@ -1,4 +1,4 @@
-/** 測試模式（npm run demo）：不看真的 session，假裝有人在等你授權，用系統匣的選單控制。 */
+/** 測試模式（pnpm demo）：不看真的 session，假裝有人在等你授權，用系統匣的選單控制。 */
 import { type Reply, SOURCES, type Waiting } from '../shared/windows.ts';
 import type { Sessions } from './sessions.ts';
 

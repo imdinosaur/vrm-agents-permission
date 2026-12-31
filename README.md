@@ -7,16 +7,16 @@
 ## 使用
 
 ```powershell
-npm install
-npm start
+pnpm install
+pnpm start
 ```
 
-第一次執行會下載 Electron。開著之後圖示在系統匣，停在上面會顯示看得到幾個 session、幾個在等你；右鍵可以暫時不要出現、靜音、重新載入或結束。
+套件用 pnpm 管理，還沒有的話先執行 `npm install -g pnpm`。第一次執行會下載 Electron。開著之後圖示在系統匣，停在上面會顯示看得到幾個 session、幾個在等你；右鍵可以暫時不要出現、靜音、重新載入或結束。
 
 想先看觸發時會怎樣，用測試模式：
 
 ```powershell
-npm run demo
+pnpm demo
 ```
 
 一開就假裝有一個 session 在等你授權，不理它就會照平常的時間變大、出聲。在系統匣的圖示按右鍵，可以再觸發一個（`claude`、`codex`、`antigravity` 輪流，用來看 `models.json` 的設定），或模擬允許、拒絕；勾選「移動時都有殘影」會從頭開始，每次跑來跑去和跳舞都帶著殘影；選「直接等到最後」可以跳過前面，看一直不回覆最後會怎樣，再用「模擬允許」和「模擬拒絕」看怎麼離開。平常的程式開著時也可以測試。
@@ -24,13 +24,13 @@ npm run demo
 想看 `models` 資料夾裡的其他模型，把檔名接在後面，不用改 `models.json`：
 
 ```powershell
-npm run demo avatar.vrm
+pnpm demo avatar.vrm
 ```
 
 想把每個動作排在一起看，不用等它輪到：
 
 ```sh
-npm run actions
+pnpm actions
 ```
 
 會在瀏覽器打開一個網頁。點一下可以放大，拖時間軸停在任何一格、放慢、聽聲音、加上殘影；右上角可以換模型。改了程式會馬上更新，看完在終端機按 `Ctrl+C` 結束。
@@ -105,6 +105,6 @@ Claude Code 會把每個 session 的狀態寫在 `~/.claude/sessions/`，等授�
 - `src/noise.ts`：聲音，都是程式合成的，沒有音檔。
 
 ```powershell
-npm test
-npm run typecheck
+pnpm test
+pnpm typecheck
 ```

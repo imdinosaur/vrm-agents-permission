@@ -10,7 +10,7 @@ import { hideFromDock, MAC } from './mac.ts';
 import { fileFor } from './pageFiles.ts';
 import { SessionReader, type Sessions, SESSIONS_FOLDER } from './sessions.ts';
 
-/** 用 npm run demo 開的：假裝有 session 在等你授權。 */
+/** 用 pnpm demo 開的：假裝有 session 在等你授權。 */
 const DEMO = process.argv.includes('--demo');
 /** 測試模式後面可以接模型的檔名，不用改 models.json 就能看別的模型。 */
 const DEMO_MODEL = DEMO ? process.argv[process.argv.indexOf('--demo') + 1] : undefined;
@@ -53,7 +53,7 @@ function createPage(): BrowserWindow {
     if (level === 'warning' || level === 'error') console.log(`[網頁] ${message}`);
   });
   webContents.on('render-process-gone', (_event, { reason }) => {
-    console.error(`畫圖的程式中斷了（${reason}），請重新執行 npm start`);
+    console.error(`畫圖的程式中斷了（${reason}），請重新執行 pnpm start`);
     app.exit(1);
   });
   return page;

@@ -6,11 +6,11 @@
 
 只在 Mac 上生效的部分都在 `electron/mac.ts`，加上 `electron/main.ts` 的選單列圖示。只在 Windows 上假裝成 Mac 測過：啟動正常，該呼叫的功能都有呼叫，但看不出實際效果。
 
-需要 macOS 13（Ventura）以上，Intel 和 Apple 晶片都可以。先裝好 Node.js，再把專案 clone 下來；`node_modules` 不能從 Windows 複製過去。
+需要 macOS 13（Ventura）以上，Intel 和 Apple 晶片都可以。先裝好 Node.js 和 pnpm（`npm install -g pnpm`），再把專案 clone 下來；`node_modules` 不能從 Windows 複製過去。
 
 ```bash
-npm install
-npm run demo
+pnpm install
+pnpm demo
 ```
 
 要確認的：
@@ -20,7 +20,7 @@ npm run demo
 - [ ] 選單列的圖示大小正常、清楚，Dock 沒有多出圖示。
 - [ ] 角色旁邊空白的地方，點得到後面的視窗；滑鼠移到角色身上時，才會換成點到角色。
 - [ ] 探頭的角色貼齊 Dock 上緣，沒有被 Dock 蓋住；佔滿螢幕時沒有蓋住選單列。
-- [ ] 用 `npm start` 開著，讓 Claude Code 真的等一次授權：角色會出現，回覆後會離開。
+- [ ] 用 `pnpm start` 開著，讓 Claude Code 真的等一次授權：角色會出現，回覆後會離開。
 
 都沒問題後，在 README 寫上支援 macOS，並說明圖示在選單列。
 
