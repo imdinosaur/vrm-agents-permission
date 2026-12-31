@@ -1,6 +1,6 @@
 # VRM 授權提醒
 
-平常桌面上什麼都沒有。有 Claude Code 的 session 等你授權時，角色才會從螢幕下緣探頭出來叫你；太久不理就會一次次縮回去再冒出來，每次都更大、更吵，最後佔滿整個螢幕。按下允許或拒絕，就自己離開。
+平常桌面上什麼都沒有。有 Claude Code 的 session 等你授權時，角色才會從螢幕下緣探頭出來叫你；太久不理就會一次次縮回去再冒出來，每次都更大、更吵，最後佔滿整個螢幕。好幾個 session 同時在等時，有時候還會湊在一起演。按下允許或拒絕，就自己離開。
 
 ![三個角色輪流探頭：第一個跳著喊，第二個跑來跑去，第三個佔滿螢幕、用大木槌敲出裂痕；每次按下允許後離開](docs/demo.gif)
 
@@ -51,7 +51,14 @@ pnpm actions
 
 ## 模型
 
-附在專案裡的有三個：Claude Code 用 `claude_chibi.vrm`，Codex 用 `gpt_chibi.vrm`，Antigravity 用 `gemini_chibi.vrm`。要換的話，把 `.vrm` 放進 `models/`，在 `models.json` 寫每種程式各用哪個檔案：
+附在專案裡的有三個，每種程式各用一個：
+
+| Claude Code | Codex | Antigravity |
+|:---:|:---:|:---:|
+| <img src="docs/claude_chibi.png" width="260" alt="橘色長髮、穿白色和橘色洋裝的 Q 版角色，舉手打招呼"> | <img src="docs/gpt_chibi.png" width="260" alt="白色長髮、有龍角和龍尾巴、穿白色長裙的 Q 版角色，舉手打招呼"> | <img src="docs/gemini_chibi.png" width="260" alt="藍紫色長髮、有貓耳、戴星星髮飾的 Q 版角色，舉手打招呼"> |
+| `claude_chibi.vrm` | `gpt_chibi.vrm` | `gemini_chibi.vrm` |
+
+要換的話，把 `.vrm` 放進 `models/`，在 `models.json` 寫每種程式各用哪個檔案：
 
 ```json
 {
@@ -103,7 +110,7 @@ Claude Code 會把每個 session 的狀態寫在 `~/.claude/sessions/`，等授�
 - `src/avatar/afterimage/`：殘影，和 vrm-agents 的 Sandevistan 一樣，只留在走過的地方，所以待在原地的動作沒有。哪些動作會有是 `Act` 的 `travels`；多久留一個、隔多遠在 `trail.ts` 最上面，顏色在 `materials.ts` 的 `PALETTE`，機率是 `src/main.ts` 的 `TRAIL_CHANCE`。
 - `src/avatar/stone/`：一直不回覆，最後會怎樣。第幾次出現時開始是 `src/patience.ts` 的 `STONE_TURN`，每一段幾秒在 `timing.ts`，顏色和網格在 `materials.ts`。
 - `src/avatar/painted.ts`：殘影和石頭共用，從模型的材質讀出顏色和透明度。
-- `tools/actions/`：動作一覽的網頁，不會放進程式裡。卡片照 `src/patience.ts` 的 `TURNS` 自動產生；新增動作時，要在 `list.ts` 的 `ABOUT` 寫上名稱和說明。
+- `tools/actions/`：動作一覽的網頁，不會放進程式裡。卡片照 `src/patience.ts` 的 `TURNS` 和 `calling.ts` 的 `JOINT_ACTS` 自動產生；新增動作時，要在 `list.ts` 的 `ABOUT` 寫上名稱和說明。
 - `src/entrance.ts`：冒出來和縮下去。換動作、改變視窗大小都在縮下去、看不見的時候做。
 - `src/view.ts`：角色多大、螢幕下緣切在身體的哪裡。
 - `src/noise.ts`：聲音，都是程式合成的，沒有音檔。
