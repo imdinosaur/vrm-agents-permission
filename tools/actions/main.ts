@@ -10,7 +10,7 @@ import { Performer } from './performer';
 
 /** 和實際一樣，一秒畫 30 張。 */
 const FRAME_MS = 1000 / 30;
-const DEFAULT_MODEL = 'claude-chan.vrm';
+const DEFAULT_MODEL = 'claude_chibi.vrm';
 const SHOTS = { peek: '探頭', half: '上半身', whole: '全身' } as const;
 
 const find = <Kind extends HTMLElement>(id: string) => document.getElementById(id) as Kind;

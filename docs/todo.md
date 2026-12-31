@@ -73,5 +73,5 @@ kimodo_gen "A person runs forward fast in a panic, waving both arms in the air."
 
 ### 4. 做完要確認
 
-- `claude-chan.vrm`（Q 版）和一般身材的模型都看過：手有沒有穿過頭髮或身體、裙子和頭髮有沒有亂飛。
+- `claude_chibi.vrm`（Q 版）和一般身材的模型都看過：手有沒有穿過頭髮或身體、裙子和頭髮有沒有亂飛。
 - 佔滿螢幕時臉不會跳出上緣，還是每秒 30 格。

@@ -4,7 +4,7 @@ import path from 'node:path';
 import { type Source, SOURCES } from '../shared/windows.ts';
 
 /** 沒有指定，或指定的檔案不存在時用的模型。 */
-export const DEFAULT_MODEL = 'claude-chan.vrm';
+export const DEFAULT_MODEL = 'claude_chibi.vrm';
 
 /** 每種程式的模型檔名。 */
 export type Casting = Readonly<Record<Source, string>>;
