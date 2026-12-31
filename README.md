@@ -49,13 +49,13 @@ pnpm actions
 
 ## 模型
 
-預設是附在專案裡的 `claude_chibi.vrm`。要換的話，把 `.vrm` 放進 `models/`，在 `models.json` 寫每種程式各用哪個檔案：
+附在專案裡的有三個：Claude Code 用 `claude_chibi.vrm`，Codex 用 `gpt_chibi.vrm`，Antigravity 用 `gemini_chibi.vrm`。要換的話，把 `.vrm` 放進 `models/`，在 `models.json` 寫每種程式各用哪個檔案：
 
 ```json
 {
   "claude": "claude_chibi.vrm",
-  "codex": "claude_chibi.vrm",
-  "antigravity": "claude_chibi.vrm"
+  "codex": "gpt_chibi.vrm",
+  "antigravity": "gemini_chibi.vrm"
 }
 ```
 
@@ -65,9 +65,9 @@ pnpm actions
 
 `codex` 和 `antigravity` 可以先寫好，接上之後才會用到。
 
-其他模型通常禁止再散布，所以只有 `claude_chibi.vrm` 會提交。不支援 MMD（`.pmx`）。
+其他模型通常禁止再散布，所以只有這三個會提交；要多提交一個，得加進 `.gitignore` 的例外。不支援 MMD（`.pmx`）。
 
-`claude_chibi.vrm` 由 sieg 製作，採用 [VRM Public License 1.0](https://vrm.dev/licenses/1.0/)：個人和公司都可以使用，包括商業用途；可以修改和再散布，但必須標示作者。不能用在過度暴力、過度性、政治或宗教、反社會或仇恨的內容。
+這三個模型都由 sieg 製作，採用 [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/deed.zh-hant)：可以使用、修改和再散布，包括商業用途，但必須標示作者。模型檔裡另外註明不能用在暴力或性的內容。
 
 ## 怎麼知道誰在等
 

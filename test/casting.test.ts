@@ -1,4 +1,4 @@
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { expect, it, vi } from 'vitest';
@@ -45,6 +45,22 @@ it.each(['{ "claude": ', '[]', 'null', '"avatar.vrm"'])('設定檔的內容是 %
 
 it('開頭有 BOM 也讀得懂', () => {
   expect(cast('\uFEFF{"claude":"avatar.vrm"}')).toEqual({ casting: { ...everyone, claude: 'avatar.vrm' }, problems: [] });
+});
+
+it('專案附的設定：每種程式各用自己的模型，而且檔案都在', () => {
+  const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+  try {
+    expect(readCasting(path.join(import.meta.dirname, '..'))).toEqual({
+      claude: 'claude_chibi.vrm',
+      codex: 'gpt_chibi.vrm',
+      antigravity: 'gemini_chibi.vrm',
+    });
+    // 檔案不存在時會改用預設的模型並警告，改檔名漏改設定就會在這裡發現
+    expect(warn).not.toHaveBeenCalled();
+    expect(existsSync(path.join(import.meta.dirname, '..', 'models', DEFAULT_MODEL))).toBe(true);
+  } finally {
+    warn.mockRestore();
+  }
 });
 
 it('從專案資料夾讀；設定檔和模型都沒有時用預設', () => {
