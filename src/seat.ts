@@ -2,11 +2,13 @@ import { MathUtils, type Object3D, PerspectiveCamera, Scene } from 'three';
 import { WINDOW, windowName } from '../shared/windows';
 import { Trail } from './avatar/afterimage/trail';
 import { Avatar } from './avatar/avatar';
+import { Hammer } from './avatar/hammer';
 import { ACTS, type Sound, soundBetween, type Stage } from './avatar/calling';
 import type { RigFactory } from './avatar/rig';
 import { Stone } from './avatar/stone/stone';
 import { CRUMBLE, RESTORE, restoringAt } from './avatar/stone/timing';
 import { desktopWindow } from './bridge';
+import { Cracks } from './cracks';
 import { Dragging } from './dragging';
 import { backOut, Entrance, SHOWN } from './entrance';
 import { blocks } from './models';
@@ -14,7 +16,7 @@ import type { Painter } from './painter';
 import { type Mood, STONE_TURN } from './patience';
 import { createLights } from './scene/lights';
 import css from './style.css?inline';
-import { aim, exitsOf, type Framing, framingOf, hidingDepth, type Shot } from './view';
+import { aim, exitsOf, type Framing, framingOf, hidingDepth, pixelOf, type Shot } from './view';
 
 /** 淡出多久（毫秒）；要和 style.css 一致。 */
 const FADE_MS = 400;
@@ -61,6 +63,8 @@ export class Seat {
   private avatar: Avatar | null = null;
   private trail: Trail | null = null;
   private stone: Stone | null = null;
+  private hammer: Hammer | null = null;
+  private readonly cracks = new Cracks();
   /** 變成石頭後收到回覆，要演完才離開。refused：null = 還不知道是不是拒絕；seconds：演到第幾秒。 */
   private farewell: { readonly refused: boolean | null; readonly seconds: number } | null = null;
   /** 已經抽過要不要有殘影的是哪一次出現。 */
@@ -138,6 +142,8 @@ export class Seat {
     const prepare = (object: Object3D) => this.painter.prepare(object, this.scene, this.camera);
     this.trail = new Trail(avatar, this.scene, this.camera, prepare);
     this.stone = new Stone(avatar, this.scene, prepare);
+    this.hammer = new Hammer(avatar.rig, this.scene);
+    prepare(this.hammer.object).catch((error: unknown) => console.error('槌子準備失敗，第一次出現時可能會停一下', error));
     this.view.document.body.classList.add('here');
   }
 
@@ -162,13 +168,17 @@ export class Seat {
     // 石頭可能會躺一整晚：畫面都一樣，就留著上一張；滑鼠動了才重畫，看有沒有碰到。
     const { width, height } = this.size;
     const canvas = `${width}x${height}`;
-    if (!asleep || !this.still || this.dragging.stirred || canvas !== this.painted) {
-      this.painter.paint(this.scene, this.camera, this.paper, this.size);
+    if (canvas !== this.painted) this.cracks.clear(); // 位置是照原本的大小算的
+    if (!asleep || !this.still || this.dragging.stirred || this.cracks.count > 0 || canvas !== this.painted) {
+      this.cracks.update(delta);
+      this.paint();
       this.dragging.update(this.painter.isDrawn);
       this.painted = canvas;
     }
     const quiet = this.entrance.leaving || this.entrance.mood !== before;
-    return quiet ? null : soundBetween(ACTS[before.act], this.stageOf(this.avatar, this.framingOf(this.avatar)), seconds, this.entrance.seconds);
+    const sound = quiet ? null : soundBetween(ACTS[before.act], this.stageOf(this.avatar, this.framingOf(this.avatar)), seconds, this.entrance.seconds);
+    if (sound === 'smash') this.crack();
+    return sound;
   }
 
   /** 收到回覆了。已經變成石頭的，等 answered 再演完離開的動作（departing）；其他的直接離開。 */
@@ -195,6 +205,8 @@ export class Seat {
     this.trail = null;
     this.stone?.dispose();
     this.stone = null;
+    this.hammer?.dispose();
+    this.hammer = null;
     this.avatar?.dispose();
     this.avatar = null;
     if (this.closed) return;
@@ -205,6 +217,18 @@ export class Seat {
 
   private get size() {
     return { width: this.view.innerWidth, height: this.view.innerHeight };
+  }
+
+  private paint(): void {
+    this.painter.paint(this.scene, this.camera, this.paper, this.size);
+    this.cracks.draw(this.paper, this.size);
+  }
+
+  /** 槌子現在打到的地方裂開；下一張圖就看得到。 */
+  private crack(): void {
+    if (!this.hammer) return;
+    const { x, y } = pixelOf(this.hammer.face, this.camera, this.size);
+    this.cracks.add(x, y, this.size);
   }
 
   /** 收到回覆之後演一小段；演完就離開。 */
@@ -227,7 +251,8 @@ export class Seat {
       sound = soundBetween(ACTS.crumbled, this.stageOf(avatar, this.framingOf(avatar)), before, seconds);
     } else this.restore(avatar, stone, delta, seconds);
     this.placeTag(avatar);
-    this.painter.paint(this.scene, this.camera, this.paper, this.size);
+    this.cracks.update(delta);
+    this.paint();
     return sound;
   }
 
@@ -278,6 +303,7 @@ export class Seat {
     if (act !== 'petrified') this.stone?.reset();
     if (!this.stone?.frozen) avatar.update(delta, this.camera, pose, lowered);
     if (act === 'petrified') this.stone?.petrify(seconds, lowered);
+    this.hammer?.follow(ACTS[act].armed === true);
   }
 
   private framingOf({ bust }: Avatar): Framing {
@@ -294,15 +320,15 @@ export class Seat {
   /** 名牌跟著頭頂，佔滿螢幕時跟著變大，但不會跑出上緣。 */
   private placeTag(avatar: Avatar): void {
     const crown = this.stone?.crown ?? avatar.crown;
-    const { width, height } = this.size;
+    const { height } = this.size;
     const { big, rise, mood: { growth } } = this.entrance;
     const scale = MathUtils.lerp(1, BIG_TAG * Math.min(1, height / TALL), growth);
-    const { x, y } = crown.project(this.camera);
+    const { x, y } = pixelOf(crown, this.camera, this.size);
     const lowest = this.tag.offsetHeight * scale + TAG_MARGIN;
     this.hint.hidden = !big || this.farewell !== null;
     this.tag.style.opacity = `${Math.min(1, rise * 3)}`; // 名牌比頭高，人躲下去時還會露出一截
     this.tag.style.scale = `${scale}`;
-    this.tag.style.left = `${((x + 1) / 2) * width}px`;
-    this.tag.style.top = `${Math.max(lowest, ((1 - y) / 2) * height - TAG_MARGIN)}px`;
+    this.tag.style.left = `${x}px`;
+    this.tag.style.top = `${Math.max(lowest, y - TAG_MARGIN)}px`;
   }
 }

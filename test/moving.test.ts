@@ -3,9 +3,12 @@ import { expect, it } from 'vitest';
 import type { Stage } from '../src/avatar/calling';
 import { type Clip, momentOf, secondsOf } from '../src/avatar/clip';
 import dance from '../src/avatar/clips/dance.json';
+import frolic from '../src/avatar/clips/frolic.json';
+import hammer from '../src/avatar/clips/hammer.json';
 import leap from '../src/avatar/clips/leap.json';
+import rage from '../src/avatar/clips/rage.json';
 import run from '../src/avatar/clips/run.json';
-import { dancing, dashing } from '../src/avatar/moving';
+import { dancing, dashing, scrambling } from '../src/avatar/moving';
 
 const FPS = 60;
 const STAGES: Record<string, Stage> = {
@@ -55,13 +58,23 @@ it('每次出現都有腳步聲，跳的時候喊一聲', () => {
   expect(dashing.noise!(STAGES['一般、窄到不能跳']!).beats.every(({ sound }) => sound === 'step')).toBe(true);
 });
 
+it.each(Object.entries(STAGES))('慌張亂竄（%s）：一直在畫面裡來回跑，沒有瞬間移動', (_, stage) => {
+  const along = Array.from({ length: Math.round(stage.seconds * FPS) }, (_, frame) => scrambling.pose(frame / FPS, stage).step.along);
+  expect(Math.max(...along)).toBeLessThan(stage.exits[1]);
+  expect(Math.min(...along)).toBeGreaterThan(stage.exits[0]);
+  expect(Math.max(...along) - Math.min(...along)).toBeGreaterThan(1);
+  const turns = along.slice(2).filter((x, index) => (along[index + 1]! - along[index]!) * (x - along[index + 1]!) < 0);
+  expect(turns.length).toBeGreaterThanOrEqual(2);
+  along.slice(1).forEach((x, index) => expect(Math.abs(x - along[index]!)).toBeLessThan(0.35));
+});
+
 it('跳舞的片段夠長，演完一次出現不會停住', () => {
   const stage = STAGES['Q 版、小']!;
   const along = [2.9, 3.1, 3.3].map((seconds) => dancing.pose(seconds, stage).step.along);
   expect(new Set(along).size).toBe(3);
 });
 
-it.each(Object.entries({ run, leap, dance } as Record<string, Clip>))('%s 的每個數列一樣長，超出頭尾時停在頭尾', (_, clip) => {
+it.each(Object.entries({ run, leap, dance, frolic, rage, hammer } as Record<string, Clip>))('%s 的每個數列一樣長，超出頭尾時停在頭尾', (_, clip) => {
   expect(clip.along).toHaveLength(clip.up.length);
   for (const values of Object.values(clip.bones)) expect(values).toHaveLength(clip.up.length * 4);
   expect(momentOf(clip, 99)).toEqual(momentOf(clip, secondsOf(clip)));

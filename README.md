@@ -39,8 +39,9 @@ npm run actions
 - **什麼時候出現**：要用工具、計畫等你核准、子代理要授權。Claude 問你問題，或做完了等你說話，都不算。
 - **沒有回應時**：
   - 前 10 秒：探頭看你、揮手，不出聲。
-  - 之後每 4 秒縮回去一次，再冒出來時比上次大一級。輪流跳著喊、從螢幕外衝進來跑來跑去、左右搖、跳舞、拍螢幕，每個動作有自己的聲音，角色越大越大聲。有時候只露出上半身，有時候整個人都出來。
+  - 之後每 4 秒縮回去一次，再冒出來時比上次大一級。輪流跳著喊、從螢幕外衝進來跑來跑去、左右搖、手舞足蹈、舉著手慌張亂竄、拍螢幕、跳舞、抱頭發瘋，每個動作有自己的聲音，角色越大越大聲。有時候只露出上半身，有時候整個人都出來。
   - 第 30 秒起：每次都佔滿整個螢幕（工作列除外）。
+  - 有時候會掄起大木槌敲螢幕三下，敲到的地方會裂開，越敲越大。裂痕只是畫上去的，大約 11 秒後自己消失，滑鼠照樣點得到後面。
 - **擋住你要看的東西時**：點角色一下就會縮回去，安靜 1 分鐘。鍵盤一直都在原本的視窗，不用先點它也能回覆。
 - **好幾個 session 在等**：只有等最久的會變大和出聲，其他的繼續探頭。回覆任何一個，就重新從 10 秒算起。
 - **拖曳**：探頭時按住角色，可以沿著螢幕下緣拖走，也可以拖到別的螢幕；每個位子會記得位置。沒有畫到東西的地方，滑鼠會穿到後面的視窗。
@@ -92,7 +93,9 @@ Claude Code 會把每個 session 的狀態寫在 `~/.claude/sessions/`，等授�
 
 - `src/patience.ts`：多久開始吵、多久變到最大、點一下安靜多久、動作的順序。
 - `src/avatar/calling.ts`：待在原地的動作，姿勢和發出聲音的時間點。
-- `src/avatar/moving.ts`：跑來跑去和跳舞，用 `src/avatar/clips/` 的片段做成。片段改自 NVIDIA Kimodo 的範例動作，來源和授權寫在[那裡的說明](src/avatar/clips/README.md)；用 `tools/kimodo.ts` 轉檔。
+- `src/avatar/moving.ts`：跑來跑去、慌張亂竄和跳舞；`src/avatar/antics.ts`：手舞足蹈、發瘋和掄槌子。都用 `src/avatar/clips/` 的片段做成，片段來自 NVIDIA Kimodo，來源和授權寫在[那裡的說明](src/avatar/clips/README.md)；用 `tools/kimodo.ts` 轉檔。
+- `src/avatar/hammer.ts`：大木槌的樣子和怎麼握；哪些動作會拿著是 `Act` 的 `armed`。什麼時候敲到是 `antics.ts` 的 `HITS`。
+- `src/cracks.ts`：螢幕的裂痕。發出 `smash` 的聲音時，裂在槌子打到的地方；多大、留多久在最上面的 `RADIUS` 和 `CRACK`。
 - `src/avatar/afterimage/`：殘影，和 vrm-agents 的 Sandevistan 一樣，只留在走過的地方，所以待在原地的動作沒有。哪些動作會有是 `Act` 的 `travels`；多久留一個、隔多遠在 `trail.ts` 最上面，顏色在 `materials.ts` 的 `PALETTE`，機率是 `src/main.ts` 的 `TRAIL_CHANCE`。
 - `src/avatar/stone/`：一直不回覆，最後會怎樣。第幾次出現時開始是 `src/patience.ts` 的 `STONE_TURN`，每一段幾秒在 `timing.ts`，顏色和網格在 `materials.ts`。
 - `src/avatar/painted.ts`：殘影和石頭共用，從模型的材質讀出顏色和透明度。

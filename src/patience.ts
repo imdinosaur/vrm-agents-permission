@@ -16,13 +16,19 @@ export const TURNS: readonly { readonly act: ActName; readonly whole: boolean }[
   { act: 'hopping', whole: false },
   { act: 'dashing', whole: true },
   { act: 'swaying', whole: false },
+  { act: 'frolicking', whole: true },
+  { act: 'scrambling', whole: true },
+  { act: 'knocking', whole: false },
+  { act: 'hammering', whole: false },
   { act: 'dancing', whole: true },
   { act: 'dashing', whole: true },
-  { act: 'knocking', whole: false },
+  { act: 'raging', whole: true },
   { act: 'hopping', whole: true },
-  { act: 'dashing', whole: true },
+  { act: 'scrambling', whole: true },
   { act: 'swaying', whole: true },
   { act: 'knocking', whole: false },
+  { act: 'hammering', whole: true },
+  { act: 'frolicking', whole: true },
 ];
 
 /** 現在該做什麼。 */

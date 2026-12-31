@@ -26,10 +26,16 @@ it('先探頭 10 秒，之後每次出現都比上次大一級，最後佔滿螢
 });
 
 it('每次出現都是新的一次，才會先縮回去；相鄰兩次的動作不一樣', () => {
-  const moods = turns(12);
-  expect(moods.map(({ turn }) => turn)).toEqual(Array.from({ length: 12 }, (_, index) => index + 1));
+  const moods = turns(33); // 輪完兩次，接回第一個時也不能重複
+  expect(moods.map(({ turn }) => turn)).toEqual(Array.from({ length: 33 }, (_, index) => index + 1));
   moods.slice(1).forEach(({ act }, index) => expect(act).not.toBe(moods[index]!.act));
-  expect(new Set(moods.map(({ act }) => act))).toEqual(new Set(['hopping', 'dashing', 'swaying', 'dancing', 'knocking']));
+  expect(new Set(moods.map(({ act }) => act))).toEqual(new Set(['hopping', 'dashing', 'swaying', 'dancing', 'knocking', 'scrambling', 'frolicking', 'raging', 'hammering']));
+});
+
+it('有時候才拿槌子敲螢幕，變成石頭之前至少敲過一次', () => {
+  const armed = turns(STONE_TURN - 1).filter(({ act }) => act === 'hammering').length;
+  expect(armed).toBeGreaterThan(0);
+  expect(armed).toBeLessThan(STONE_TURN / 6);
 });
 
 it('有時候整個人出來，有時候只有上半身；佔滿螢幕之前兩種都看得到', () => {

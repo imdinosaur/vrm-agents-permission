@@ -13,12 +13,16 @@ const ABOUT: Readonly<Record<ActName, { readonly name: string; readonly about: s
   knocking: { name: '拍螢幕', about: '雙手輪流拍三下，再瞪著你等一下。' },
   dashing: { name: '跑來跑去', about: '從螢幕外衝進來，中間跳一下，衝出另一邊再折返。' },
   dancing: { name: '跳舞', about: '跳街舞，邊跳邊往旁邊移動。' },
+  scrambling: { name: '慌張亂竄', about: '高舉雙手，在畫面裡慌慌張張地跑來跑去。' },
+  frolicking: { name: '手舞足蹈', about: '左踢右踢、張開手腳跳起來，再左右擺動。' },
+  raging: { name: '原地發瘋', about: '抱頭亂甩、縮成一團、仰天大叫，再邊轉圈邊跺腳。' },
+  hammering: { name: '掄槌子', about: '掄起大木槌敲螢幕三下，越敲越用力，螢幕跟著裂開。' },
   petrified: { name: '變成石頭', about: '伸出手、發抖、僵住，從腳開始變成石頭，倒在地上。' },
   crumbled: { name: '碎掉', about: '石頭出現裂縫，一塊塊掉下來，堆成一堆。' },
   restored: { name: '重組回來', about: '石頭掃成網格，重新站起來，變回原本的樣子，開心地跳一下。' },
 };
 
-export const SOUND_NAMES: Readonly<Record<Sound, string>> = { shout: '喊聲', bell: '鈴聲', knock: '敲玻璃', step: '腳步聲', thud: '倒地聲', crumble: '碎石聲' };
+export const SOUND_NAMES: Readonly<Record<Sound, string>> = { shout: '喊聲', bell: '鈴聲', knock: '敲玻璃', smash: '敲裂玻璃', step: '腳步聲', thud: '倒地聲', crumble: '碎石聲' };
 
 /** 看得到的一種樣子；同一個動作，全身和上半身分開算。 */
 export interface Entry {

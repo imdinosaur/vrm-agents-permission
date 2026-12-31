@@ -1,5 +1,6 @@
 /**
  * 把 Kimodo 產生的動作（.npz，SOMA 骨架）剪一段，轉成 src/avatar/clips/ 用的 JSON。
+ * 範例動作和自己用關鍵姿勢產生的都可以，兩種檔案裡的名稱不同。
  *
  *   node tools/kimodo.ts motion.npz out.json --from 42 --to 62 [--axis z] [--fps 30] [--loop]
  *
@@ -57,8 +58,8 @@ export interface Cut {
 
 export function convert(file: string, { from, to, axis, fps, loop }: Cut): Clip {
   const tables = readNpz(file);
-  const [positions, rotations] = [tables.get('posed_joints'), tables.get('global_rot_mats')];
-  if (!positions || !rotations) throw new Error('檔案裡沒有 posed_joints 和 global_rot_mats');
+  const [positions, rotations] = [tables.get('posed_joints') ?? tables.get('joints'), tables.get('global_rot_mats') ?? tables.get('rots')];
+  if (!positions || !rotations) throw new Error('檔案裡沒有關節的位置（posed_joints 或 joints）和方向（global_rot_mats 或 rots）');
   const [frames, joints] = positions.shape as [number, number];
   if (joints !== JOINTS.length) throw new Error(`只支援 ${JOINTS.length} 個關節的 SOMA 骨架，這個檔案有 ${joints} 個`);
   if (!(from >= 0 && from < to && to < frames)) throw new Error(`只有第 0～${frames - 1} 格`);

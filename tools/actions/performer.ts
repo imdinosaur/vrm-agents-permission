@@ -2,13 +2,15 @@ import { type Object3D, PerspectiveCamera, Scene } from 'three';
 import { WINDOW } from '../../shared/windows';
 import { Trail } from '../../src/avatar/afterimage/trail';
 import type { Avatar } from '../../src/avatar/avatar';
+import { Hammer } from '../../src/avatar/hammer';
 import { ACTS, type Pose, type Sound, soundBetween, type Stage } from '../../src/avatar/calling';
 import { Stone } from '../../src/avatar/stone/stone';
 import { PETRIFY, RESTORE } from '../../src/avatar/stone/timing';
+import { Cracks } from '../../src/cracks';
 import { SHOWN } from '../../src/entrance';
 import type { Painter } from '../../src/painter';
 import { createLights } from '../../src/scene/lights';
-import { aim, exitsOf, type Framing, framingOf, hidingDepth, type Size } from '../../src/view';
+import { aim, exitsOf, type Framing, framingOf, hidingDepth, pixelOf, type Size } from '../../src/view';
 import { type Entry, riseAt } from './list';
 
 /** 當作螢幕這麼高（像素），再縮小到卡片裡，比例才會和實際一樣。 */
@@ -37,6 +39,8 @@ export class Performer {
   private readonly paper: CanvasRenderingContext2D;
   private readonly trail: Trail;
   private readonly stone: Stone;
+  private readonly hammer: Hammer;
+  private readonly cracks = new Cracks();
 
   constructor(
     readonly entry: Entry,
@@ -49,6 +53,7 @@ export class Performer {
     const prepare = (object: Object3D) => painter.prepare(object, this.scene, this.camera);
     this.trail = new Trail(avatar, this.scene, this.camera, prepare);
     this.stone = new Stone(avatar, this.scene, prepare);
+    this.hammer = new Hammer(avatar.rig, this.scene);
     if (this.stony) this.stone.warm();
     for (let warmed = 0; warmed < WARM_UP; warmed += STEP) this.pose(STEP);
   }
@@ -78,10 +83,17 @@ export class Performer {
       this.pose(STEP);
     } else if (this.painted === this.sizeName) return null; // 暫停時畫面都一樣
     else this.pose(0);
-    this.painter.paint(this.scene, this.camera, this.paper, this.size);
-    this.painted = this.sizeName;
+    if (this.painted !== this.sizeName) this.cracks.clear(); // 位置是照原本的大小算的
     const heard = this.playing && this.time > before && this.time < this.entry.shown;
-    return heard ? this.soundIn(before, this.time) : null;
+    const sound = heard ? this.soundIn(before, this.time) : null;
+    if (sound === 'smash') {
+      const { x, y } = pixelOf(this.hammer.face, this.camera, this.size);
+      this.cracks.add(x, y, this.size);
+    } else if (this.playing) this.cracks.update(delta);
+    this.painter.paint(this.scene, this.camera, this.paper, this.size);
+    this.cracks.draw(this.paper, this.size);
+    this.painted = this.sizeName;
+    return sound;
   }
 
   /** 停在第 seconds 秒。 */
@@ -90,15 +102,16 @@ export class Performer {
     this.time = Math.min(Math.max(0, seconds), this.entry.length - 0.001);
     this.settling = SETTLE;
     if (this.trailed) this.startTrail(); // 路上的殘影是一路留下來的，跳著看就不對了
+    this.cracks.clear(); // 裂痕也是，要從頭播才看得到
   }
 
   /** 演一輪之中，什麼時候會發出什麼聲音。 */
   get sounds(): readonly { readonly sound: Sound; readonly at: number }[] {
     const end = Math.min(this.entry.shown, this.entry.length);
-    const times = Array.from({ length: Math.floor(end / SCAN) }, (_, index) => index * SCAN);
-    return times.flatMap((at) => {
-      const sound = this.soundIn(at, at + SCAN);
-      return sound ? [{ sound, at: at + SCAN }] : [];
+    // 用編號乘出來，前一段的結尾才會剛好等於下一段的開頭，不會漏掉剛好在中間的聲音。
+    return Array.from({ length: Math.floor(end / SCAN) }, (_, index) => (index + 1) * SCAN).flatMap((at, index) => {
+      const sound = this.soundIn(index * SCAN, at);
+      return sound ? [{ sound, at }] : [];
     });
   }
 
@@ -142,6 +155,7 @@ export class Performer {
     const stand: Stand = (pose, step, down) => {
       aim(this.camera, this.size, framing, pose.step.along * this.avatar.bust.leg);
       this.avatar.update(step, this.camera, pose, down);
+      this.hammer.follow(ACTS[this.entry.act].armed === true);
     };
     if (this.entry.act === 'crumbled') {
       this.lieDown(stage, stand);
@@ -169,6 +183,7 @@ export class Performer {
 
   private restart(): void {
     this.time = 0;
+    this.cracks.clear();
     if (this.trailed) this.startTrail();
   }
 

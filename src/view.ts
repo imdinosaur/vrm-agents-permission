@@ -1,4 +1,4 @@
-import { MathUtils, type PerspectiveCamera } from 'three';
+import { MathUtils, type PerspectiveCamera, type Vector3 } from 'three';
 import type { Bust } from './avatar/bust';
 
 export interface Size {
@@ -55,6 +55,12 @@ export function framingOf({ neck, top, head }: Bust, { width, height }: Size, ho
 export function exitsOf({ top }: Bust, { width }: Size, { scale, x }: Framing): readonly [left: number, right: number] {
   const margin = top * 0.55;
   return [-x / scale - margin, (width - x) / scale + margin];
+}
+
+/** 世界裡的一個位置，在視窗的哪裡（像素，從左上角算起）。鏡頭要先擺好。 */
+export function pixelOf(place: Vector3, camera: PerspectiveCamera, { width, height }: Size): { readonly x: number; readonly y: number } {
+  const { x, y } = place.clone().project(camera);
+  return { x: ((x + 1) / 2) * width, y: ((1 - y) / 2) * height };
 }
 
 /** 完全躲到下緣以下要往下移多少公尺；多一點，才不會露出呆毛或跳起來的頭頂。 */

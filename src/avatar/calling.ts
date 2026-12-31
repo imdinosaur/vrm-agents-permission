@@ -1,4 +1,5 @@
-import { dancing, dashing } from './moving';
+import { frolicking, hammering, raging } from './antics';
+import { dancing, dashing, scrambling } from './moving';
 import type { BoneName, Emotion } from './rig';
 import { type Bones, type Rotation, toQuaternion, toRotation } from './rotation';
 import { CRUMBLE, PETRIFY } from './stone/timing';
@@ -25,8 +26,8 @@ export interface Stage {
   readonly seconds: number;
 }
 
-export type ActName = 'peeking' | 'hopping' | 'swaying' | 'knocking' | 'dashing' | 'dancing' | 'petrified' | 'restored' | 'crumbled';
-export type Sound = 'shout' | 'bell' | 'knock' | 'step' | 'thud' | 'crumble';
+export type ActName = 'peeking' | 'hopping' | 'swaying' | 'knocking' | 'dashing' | 'dancing' | 'scrambling' | 'frolicking' | 'raging' | 'hammering' | 'petrified' | 'restored' | 'crumbled';
+export type Sound = 'shout' | 'bell' | 'knock' | 'smash' | 'step' | 'thud' | 'crumble';
 
 export interface Beat {
   readonly sound: Sound;
@@ -38,6 +39,8 @@ export interface Beat {
 export interface Act {
   /** 會往旁邊移動，不是待在原地；只有這種動作會帶著殘影。 */
   readonly travels?: true;
+  /** 右手拿著槌子；發出 smash 的那一刻敲到螢幕，會留下裂痕。 */
+  readonly armed?: true;
   readonly pose: (seconds: number, stage: Stage) => Pose;
   readonly noise?: (stage: Stage) => { readonly period: number; readonly beats: readonly Beat[] };
 }
@@ -277,7 +280,7 @@ const crumbled: Act = {
   noise: () => ({ period: Infinity, beats: [{ sound: 'crumble', at: CRUMBLE.crack - 0.1 }] }),
 };
 
-export const ACTS: Readonly<Record<ActName, Act>> = { peeking, hopping, swaying, knocking, dashing, dancing, petrified, restored, crumbled };
+export const ACTS: Readonly<Record<ActName, Act>> = { peeking, hopping, swaying, knocking, dashing, dancing, scrambling, frolicking, raging, hammering, petrified, restored, crumbled };
 
 /** 從第 from 秒演到第 to 秒之間，有沒有該發出聲音的時候。 */
 export function soundBetween({ noise }: Act, stage: Stage, from: number, to: number): Sound | null {

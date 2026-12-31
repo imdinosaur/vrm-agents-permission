@@ -1,5 +1,5 @@
 import { type VRM, VRMLoaderPlugin, VRMUtils } from '@pixiv/three-vrm';
-import { Box3, BufferGeometry, Mesh, type Object3D, type Quaternion, type Texture, Vector3 } from 'three';
+import { Box3, BufferGeometry, Mesh, type Object3D, Quaternion, type Texture, Vector3 } from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { inSlices, nextTask } from '../pacing';
 import { hideBareBones } from './bareBones';
@@ -153,6 +153,12 @@ class VrmRig implements Rig {
 
   positionOf(bone: BoneName): Vector3 {
     return this.vrm.humanoid.getRawBoneNode(bone)?.getWorldPosition(new Vector3()) ?? new Vector3();
+  }
+
+  turnOf(bone: BoneName): Quaternion {
+    // VRM 0.x 整個模型轉了半圈，扣掉它才是骨頭自己轉的。
+    const facing = this.root.getWorldQuaternion(new Quaternion()).invert();
+    return this.node(bone)?.getWorldQuaternion(new Quaternion()).multiply(facing) ?? new Quaternion();
   }
 
   pose(rotations: ReadonlyMap<BoneName, Quaternion>, moved: Vector3): void {

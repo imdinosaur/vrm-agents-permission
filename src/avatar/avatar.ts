@@ -62,7 +62,10 @@ export class Avatar {
   /** 姿勢加上身體的方向，和轉頭看鏡頭。 */
   private facing({ bones, step: { turn } }: Pose, camera: Object3D): Map<BoneName, Quaternion> {
     const { x, z } = camera.getWorldPosition(new Vector3()).sub(this.moved);
-    const yaw = MathUtils.clamp(Math.atan2(x, z) - turn, -MAX_LOOK_YAW, MAX_LOOK_YAW);
+    // 換成 -180～180 度，轉完一圈才會回到正面；背對你時看不到，慢慢轉回正前方，換邊時頭才不會甩過去。
+    const away = MathUtils.euclideanModulo(Math.atan2(x, z) - turn + Math.PI, Math.PI * 2) - Math.PI;
+    const seen = 1 - MathUtils.smoothstep(Math.abs(away), Math.PI * 0.6, Math.PI);
+    const yaw = MathUtils.clamp(away, -MAX_LOOK_YAW, MAX_LOOK_YAW) * seen;
     const rotations = new Map(
       Object.entries({ ...UNTOUCHED, ...bones }).map(([name, [x, y, z]]) => {
         const bone = name as BoneName;

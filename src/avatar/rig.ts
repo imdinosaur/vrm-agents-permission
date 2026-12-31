@@ -21,6 +21,8 @@ export interface Rig {
   has(bone: BoneName): boolean;
   /** 骨頭目前的世界座標。 */
   positionOf(bone: BoneName): Vector3;
+  /** 骨頭目前在世界裡轉了多少，以 T-pose 為零點。 */
+  turnOf(bone: BoneName): Quaternion;
   /** moved：骨盆離站立時的位置多遠（公尺）。 */
   pose(rotations: ReadonlyMap<BoneName, Quaternion>, moved: Vector3): void;
   express(expression: Expression, weight: number): void;

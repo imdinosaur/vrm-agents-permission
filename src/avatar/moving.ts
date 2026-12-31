@@ -13,7 +13,7 @@ const leap: Clip = leapClip;
 /** 左右腳各一步，頭尾接得起來。 */
 const run: Clip = runClip;
 
-const bonesOf = ({ bones }: Moment): Bones => Object.fromEntries([...bones].map(([bone, turn]) => [bone, toRotation(turn)]));
+export const bonesOf = ({ bones }: Moment): Bones => Object.fromEntries([...bones].map(([bone, turn]) => [bone, toRotation(turn)]));
 
 const RUN_SECONDS = secondsOf(run);
 /** 一秒跑幾個腿長。 */
@@ -92,6 +92,57 @@ export const dashing: Act = {
       for (let at = jumpAt + LEAP_SECONDS + again(step - RESUME); at < once; at += RUN_SECONDS) beats.push({ sound: 'step', at });
     }
     return { period: once / rate, beats: beats.filter(({ at }) => at < once).map(({ sound, at }) => ({ sound, at: at / rate })) };
+  },
+};
+
+/** 亂竄時離中間最遠多少，以離開畫面的距離為 1；整個人都還在畫面裡。 */
+const ROAM = 0.45;
+/** 從一邊跑到另一邊最快幾秒。 */
+const QUICKEST = 0.75;
+/** 折返時腳也不停，每秒至少踩多少（跑步的幾秒）。 */
+const SCRAMBLE = 0.35;
+/** 大約每隔幾秒一個腳步聲。 */
+const PATTER = 0.2;
+
+/** 亂竄的快慢：rate 是每秒幾弧度，轉完一圈剛好來回一趟；far 是離中間最遠多少。 */
+function roamOf({ exits: [left, right] }: Stage): { readonly far: number; readonly rate: number } {
+  const far = Math.min(-left, right) * ROAM;
+  return { far, rate: Math.min(Math.PI / QUICKEST, (SPEED * FASTEST) / far) };
+}
+
+/** 高舉著手亂揮；swing：-1～1。Q 版的手臂短，舉太高會埋進頭髮裡。 */
+const flailing = (side: 'left' | 'right', chibi: boolean, swing: number): Bones => {
+  const mirror = side === 'left' ? 1 : -1;
+  const [lift, bend] = [(chibi ? 0.4 : 0.9) + swing * 0.35, 0.35 + swing * 0.45];
+  return { [`${side}Shoulder`]: [0, 0, 0.12 * mirror], [`${side}UpperArm`]: [0, -0.35 * mirror, lift * mirror], [`${side}LowerArm`]: [0, -0.2 * mirror, bend * mirror], [`${side}Hand`]: [0, 0, swing * 0.4 * mirror] };
+};
+
+/** 高舉雙手，在畫面裡來回亂跑，不會跑出去。 */
+export const scrambling: Act = {
+  travels: true,
+  pose(seconds, stage) {
+    const { far, rate } = roamOf(stage);
+    const angle = seconds * rate;
+    /** 已經折返幾次，和總共跑了多遠；腳步照跑的距離走，才不會滑。 */
+    const turns = Math.floor(angle / Math.PI + 0.5);
+    const ran = far * (2 * turns + (turns % 2 === 0 ? 1 : -1) * Math.sin(angle));
+    const moment = momentOf(run, again(ran / SPEED + seconds * SCRAMBLE));
+    const swing = Math.sin(seconds * 17);
+    return {
+      bones: { ...bonesOf(moment), ...flailing('left', stage.chibi, swing), ...flailing('right', stage.chibi, -swing) },
+      expressions: { surprised: 0.8 },
+      lift: 0,
+      step: { along: far * Math.sin(angle), up: moment.up, turn: SIDEWAYS * Math.tanh(3 * Math.cos(angle)) },
+    };
+  },
+  noise(stage) {
+    const period = (Math.PI * 2) / roamOf(stage).rate;
+    const steps = Math.round(period / PATTER);
+    return {
+      period,
+      // 每次折返時喊一聲。
+      beats: [...[0.25, 0.75].map((share): Beat => ({ sound: 'shout', at: period * share })), ...Array.from({ length: steps }, (_, index): Beat => ({ sound: 'step', at: ((index + 0.5) / steps) * period }))],
+    };
   },
 };
 

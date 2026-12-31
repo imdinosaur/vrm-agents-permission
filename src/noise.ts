@@ -53,6 +53,15 @@ const knock: Voice = (context, out, at) => {
   tone(context, envelope(context, out, at, 0.35, 0.001, 0.03), 'square', at, 0.035, [1300, 500]);
 };
 
+/** 槌子敲裂玻璃：很重的一聲「砰」，加上尖尖的碎裂聲。 */
+const smash: Voice = (context, out, at) => {
+  tone(context, envelope(context, out, at, 1.5, 0.002, 0.28), 'sine', at, 0.29, [190, 48]);
+  tone(context, envelope(context, out, at, 0.5, 0.001, 0.05), 'square', at, 0.06, [1700, 300]);
+  for (const [late, pitch, volume] of [[0.01, 5200, 0.3], [0.03, 3900, 0.32], [0.05, 6400, 0.22], [0.09, 4600, 0.24], [0.14, 5700, 0.16], [0.21, 4300, 0.14], [0.3, 6100, 0.09]] as const) {
+    tone(context, envelope(context, out, at + late, volume, 0.001, 0.07), 'triangle', at + late, 0.08, [pitch, pitch * 0.82]);
+  }
+};
+
 /** 小小的腳步聲「噠」。 */
 const step: Voice = (context, out, at) => {
   tone(context, envelope(context, out, at, 0.45, 0.002, 0.06), 'triangle', at, 0.07, [420, 160]);
@@ -72,7 +81,7 @@ const crumble: Voice = (context, out, at) => {
   }
 };
 
-export const VOICES: Readonly<Record<Sound, Voice>> = { shout, bell, knock, step, thud, crumble };
+export const VOICES: Readonly<Record<Sound, Voice>> = { shout, bell, knock, smash, step, thud, crumble };
 
 /** 聲音都是現場合成的，不用音檔。第一次要發出聲音時才打開，沒有人在吵時暫停，不佔著喇叭。 */
 export class Noise {
