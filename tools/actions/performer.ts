@@ -54,7 +54,7 @@ export class Performer {
     const prepare = (object: Object3D) => painter.prepare(object, this.scene, this.camera);
     this.trail = new Trail(avatar, this.scene, this.camera, prepare);
     this.stone = new Stone(avatar, this.scene, prepare);
-    this.hammer = new Hammer(avatar.rig, this.scene);
+    this.hammer = new Hammer(avatar, this.scene);
     if (this.stony) this.stone.warm();
     for (let warmed = 0; warmed < WARM_UP; warmed += STEP) this.pose(STEP);
   }
@@ -142,7 +142,7 @@ export class Performer {
   private stageOf(framing: Framing): Stage {
     const { avatar: { bust, rig }, part, entry: { shot, shown } } = this;
     const [left, right] = exitsOf(bust, this.size, framing);
-    const stage = { chibi: rig.chibi, whole: shot === 'whole', exits: [left / bust.leg, right / bust.leg], seconds: shown } as const;
+    const stage = { chibi: rig.chibi, slender: bust.slender, whole: shot === 'whole', exits: [left / bust.leg, right / bust.leg], seconds: shown } as const;
     return part ? { ...stage, party: { ...part, tall: bust.top / bust.leg } } : stage;
   }
 

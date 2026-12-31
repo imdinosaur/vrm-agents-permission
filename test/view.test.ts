@@ -5,7 +5,7 @@ import { detailOf } from '../src/painter';
 import { aim, exitsOf, framingOf, hidingDepth, type Shot } from '../src/view';
 
 const SCREEN = { width: 1920, height: 1040 };
-const BODIES = { 一般: { neck: 1.35, top: 1.6, head: 0.25, leg: 0.8 }, Q版: { neck: 0.49, top: 1, head: 0.51, leg: 0.2 } };
+const BODIES = { 一般: { neck: 1.35, top: 1.6, head: 0.25, leg: 0.8, slender: 0 }, Q版: { neck: 0.49, top: 1, head: 0.51, leg: 0.2, slender: 0 } };
 const SHOTS: readonly Shot[] = ['peek', 'half', 'whole'];
 
 /** 身體中線上某個高度，在視窗的哪裡（像素，從左上角算起）。 */

@@ -20,6 +20,8 @@ export interface Pose {
 /** 同一個動作，不同身材、露出的部分不同時，幅度要調整。 */
 export interface Stage {
   readonly chibi: boolean;
+  /** Q 版有多修長：0（或沒有寫）= 二頭身，1 = 三頭身。 */
+  readonly slender?: number;
   /** 整個人都看得到，不是只有上半身。 */
   readonly whole: boolean;
   /** 往左、往右移動到哪裡會完全離開畫面，以腿長為 1；左邊是負的。 */

@@ -5,6 +5,7 @@ import { blend, type Clip, type Moment, momentOf, secondsOf } from './clip';
 import danceClip from './clips/dance.json';
 import leapClip from './clips/leap.json';
 import runClip from './clips/run.json';
+import { limb, type Side } from './posing';
 import { type Bones, toRotation } from './rotation';
 
 export const dance: Clip = danceClip;
@@ -110,11 +111,25 @@ function roamOf({ exits: [left, right] }: Stage): { readonly far: number; readon
   return { far, rate: Math.min(Math.PI / QUICKEST, (SPEED * FASTEST) / far) };
 }
 
-/** 高舉著手亂揮；swing：-1～1。Q 版的手臂短，舉太高會埋進頭髮裡。 */
-export const flailing = (side: 'left' | 'right', chibi: boolean, swing: number): Bones => {
-  const mirror = side === 'left' ? 1 : -1;
-  const [lift, bend] = [(chibi ? 0.4 : 0.9) + swing * 0.35, 0.35 + swing * 0.45];
-  return { [`${side}Shoulder`]: [0, 0, 0.12 * mirror], [`${side}UpperArm`]: [0, -0.35 * mirror, lift * mirror], [`${side}LowerArm`]: [0, -0.2 * mirror, bend * mirror], [`${side}Hand`]: [0, 0, swing * 0.4 * mirror] };
+/** 高舉著手亂揮時，手臂的樣子（弧度）：ahead 往前伸，lift 往上舉，bend 手肘往上彎，inward 前臂往前收。 */
+const FLAILING = {
+  normal: { ahead: 0.35, lift: 0.9, bend: 0.35, inward: 0.2 },
+  /** 手臂短，舉太高會埋進頭髮裡。 */
+  twoHeads: { ahead: 0.35, lift: 0.4, bend: 0.35, inward: 0.2 },
+  /** 手比較長，往前伸剛好停在眼睛前面，所以往後張開。 */
+  threeHeads: { ahead: -0.5, lift: 0.3, bend: 0, inward: -0.4 },
+} as const;
+
+/** 高舉著手亂揮；swing：-1～1。 */
+export const flailing = (side: Side, { chibi, slender = 0 }: Stage, swing: number): Bones => {
+  const { normal, twoHeads, threeHeads } = FLAILING;
+  const angle = (name: keyof typeof normal) => (chibi ? MathUtils.lerp(twoHeads[name], threeHeads[name], slender) : normal[name]);
+  return limb(side, {
+    Shoulder: [0, 0, 0.12],
+    UpperArm: [0, -angle('ahead'), angle('lift') + swing * 0.35],
+    LowerArm: [0, -angle('inward'), angle('bend') + swing * 0.45],
+    Hand: [0, 0, swing * 0.4],
+  });
 };
 
 /** 高舉雙手，在畫面裡來回亂跑，不會跑出去。 */
@@ -129,7 +144,7 @@ export const scrambling: Act = {
     const moment = momentOf(run, again(ran / SPEED + seconds * SCRAMBLE));
     const swing = Math.sin(seconds * 17);
     return {
-      bones: { ...bonesOf(moment), ...flailing('left', stage.chibi, swing), ...flailing('right', stage.chibi, -swing) },
+      bones: { ...bonesOf(moment), ...flailing('left', stage, swing), ...flailing('right', stage, -swing) },
       expressions: { surprised: 0.8 },
       lift: 0,
       step: { along: far * Math.sin(angle), up: moment.up, turn: SIDEWAYS * Math.tanh(3 * Math.cos(angle)) },

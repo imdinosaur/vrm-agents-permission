@@ -145,7 +145,7 @@ export class Seat {
     const prepare = (object: Object3D) => this.painter.prepare(object, this.scene, this.camera);
     this.trail = new Trail(avatar, this.scene, this.camera, prepare);
     this.stone = new Stone(avatar, this.scene, prepare);
-    this.hammer = new Hammer(avatar.rig, this.scene);
+    this.hammer = new Hammer(avatar, this.scene);
     prepare(this.hammer.object).catch((error: unknown) => console.error('槌子準備失敗，第一次出現時可能會停一下', error));
     this.view.document.body.classList.add('here');
   }
@@ -318,7 +318,7 @@ export class Seat {
   private stageOf({ bust, rig: { chibi } }: Avatar, framing: Framing): Stage {
     const [left, right] = exitsOf(bust, this.size, framing);
     const { whole, party } = this.entrance.mood;
-    const stage = { chibi, whole, exits: [left / bust.leg, right / bust.leg], seconds: SHOWN } as const;
+    const stage = { chibi, slender: bust.slender, whole, exits: [left / bust.leg, right / bust.leg], seconds: SHOWN } as const;
     return party ? { ...stage, seconds: JOINT_SHOWN, party: { index: party.index, count: party.count, tall: bust.top / bust.leg } } : stage;
   }
 

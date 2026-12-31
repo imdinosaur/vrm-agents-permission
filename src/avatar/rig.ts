@@ -39,8 +39,8 @@ export type RigFactory = () => Promise<Rig>;
 export const STANDARD_HEIGHT = 1.6;
 /** Q 版角色的身高；和一般角色一樣高的話，頭會大得嚇人。 */
 const CHIBI_HEIGHT = 1;
-/** 脖子以上（含頭髮）佔身高超過這個比例就算 Q 版；一般角色大約 0.2。 */
-const CHIBI_HEAD_SHARE = 0.35;
+/** 脖子以上（含頭髮）佔身高超過這個比例就算 Q 版：二頭身大約 0.5，三頭身 0.35～0.4，一般角色大約 0.2。 */
+const CHIBI_HEAD_SHARE = 0.3;
 
 /** 模型的大小和原點各家匯出不一：統一成該身材的身高、雙腳著地、骨盆置中。 */
 export function fitToScene(

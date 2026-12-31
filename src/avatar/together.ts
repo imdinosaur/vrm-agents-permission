@@ -60,7 +60,7 @@ export const chasing: Act = {
     const swing = Math.sin(seconds * 17);
     const fleeing = partyOf(stage).index === 0;
     const arms = fleeing
-      ? { ...flailing('left', stage.chibi, swing), ...flailing('right', stage.chibi, -swing) }
+      ? { ...flailing('left', stage, swing), ...flailing('right', stage, -swing) }
       : bothSides((side) => limb(side, { Shoulder: [0, -0.2, 0], UpperArm: [0, -1.25, (side === 'left' ? swing : -swing) * 0.2], LowerArm: [0, -0.1, 0.1], Hand: [0, 0, 0] }));
     return {
       bones: { ...bonesOf(moment), ...arms },
@@ -87,8 +87,11 @@ const RECOIL = 0.2;
 const DIZZY = 1.1;
 
 /** 撞到之後第 since 秒：往後仰、手甩開，再站著頭昏。 */
-function stunned(since: number, chibi: boolean): Pick<Pose, 'bones' | 'expressions'> & { readonly up: number } {
+function stunned(since: number, stage: Stage): Pick<Pose, 'bones' | 'expressions'> & { readonly up: number } {
+  const { chibi, slender = 0 } = stage;
   const dizzy = ramp(since, 0.35, 0.65);
+  // 撞到時身體還側著，三頭身的手往前甩會擋住臉，改成往後張開。
+  const flung = (side: Side) => between(raisedArm(side, chibi, 0.8), flailing(side, stage, 0.8), slender);
   const [round, across] = [wave(since, DIZZY) * dizzy, wave(since, DIZZY, 0.25) * dizzy];
   const legs = standing(0.08 + ramp(since, 0.3, 0.42) * (1 - ramp(since, 0.42, 0.7)) * 0.3, 0, [0, 0, 0]);
   return {
@@ -97,7 +100,7 @@ function stunned(since: number, chibi: boolean): Pick<Pose, 'bones' | 'expressio
       spine: [-0.3 * (1 - ramp(since, 0.1, 0.55)) + round * 0.1, 0, across * 0.13],
       chest: [-0.15 * (1 - ramp(since, 0.1, 0.55)) + round * 0.05, 0, across * 0.07],
       head: [round * 0.16, 0, across * 0.24],
-      ...bothSides((side) => between(raisedArm(side, chibi, 0.8), loweredArm(side), dizzy)),
+      ...bothSides((side) => between(flung(side), loweredArm(side), dizzy)),
       ...openHands,
     },
     expressions: { surprised: 1 - dizzy * 0.4 },
@@ -114,7 +117,7 @@ export const colliding: Act = {
     const side = Math.sign(placeOf(party));
     const since = seconds - HIT;
     if (since >= 0) {
-      const { up, ...pose } = stunned(since, chibi);
+      const { up, ...pose } = stunned(since, stage);
       const airtime = side === 0 ? 0.55 : 0.36;
       const air = since < airtime ? Math.sin((since / airtime) * Math.PI) : 0;
       const away = side * (TOUCH[party.count === 3 ? 3 : 2] + RECOIL * (1 - Math.exp(-5 * since))) * party.tall;
@@ -127,7 +130,7 @@ export const colliding: Act = {
     const moment = momentOf(run, again(-left / SPEED));
     const swing = Math.sin(seconds * 14);
     return {
-      bones: { ...bonesOf(moment), ...flailing('left', chibi, swing), ...flailing('right', chibi, -swing) },
+      bones: { ...bonesOf(moment), ...flailing('left', stage, swing), ...flailing('right', stage, -swing) },
       expressions: since > -0.2 ? { surprised: 1 } : { happy: 1 },
       lift: 0,
       step: { along: side * (touch + left), up: moment.up, turn: -side * SIDEWAYS },

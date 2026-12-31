@@ -1,9 +1,11 @@
 /** 握在右手的大木槌。放在場景裡跟著手走，不接在骨頭上，殘影和石頭才不會把它當成身體。 */
-import { BackSide, BoxGeometry, type BufferGeometry, Color, CylinderGeometry, Group, Mesh, MeshBasicMaterial, MeshToonMaterial, type Object3D, Vector3 } from 'three';
-import type { Rig } from './rig';
+import { BackSide, BoxGeometry, type BufferGeometry, Color, CylinderGeometry, Group, MathUtils, Mesh, MeshBasicMaterial, MeshToonMaterial, type Object3D, Vector3 } from 'three';
+import type { Avatar } from './avatar';
 
 /** 一般身材的槌子再縮小幾倍：頭小，只看上半身時鏡頭比較近，照身高做會佔滿畫面。 */
 const SLIM = 0.45;
+/** 三頭身的槌子縮小幾倍：和頭差不多一起變小，舉起來才不會超出畫面。 */
+const SLENDER = 0.6;
 /** 以身高為 1：柄多長、多粗，槌頭多長、多粗，描邊多粗。 */
 const SIZE = { handle: 0.4, grip: 0.017, head: 0.3, radius: 0.105, line: 0.005 } as const;
 /** 握在柄的哪裡，0 是最下面。 */
@@ -44,10 +46,11 @@ export class Hammer {
   readonly object: Object3D;
 
   constructor(
-    private readonly rig: Rig,
+    private readonly avatar: Avatar,
     place: Object3D,
   ) {
-    this.object = build(rig.height * (rig.chibi ? 1 : SLIM));
+    const { bust, rig } = avatar;
+    this.object = build(rig.height * (rig.chibi ? MathUtils.lerp(1, SLENDER, bust.slender) : SLIM));
     this.object.visible = false;
     place.add(this.object);
   }
@@ -56,8 +59,9 @@ export class Hammer {
   follow(held: boolean): void {
     this.object.visible = held;
     if (!held) return;
-    this.object.quaternion.copy(this.rig.turnOf('rightHand'));
-    this.object.position.set(-PALM.along * this.rig.height, -PALM.under * this.rig.height, 0).applyQuaternion(this.object.quaternion).add(this.rig.positionOf('rightHand'));
+    const { rig } = this.avatar;
+    this.object.quaternion.copy(rig.turnOf('rightHand'));
+    this.object.position.set(-PALM.along * rig.height, -PALM.under * rig.height, 0).applyQuaternion(this.object.quaternion).add(rig.positionOf('rightHand'));
     this.object.updateMatrixWorld(true);
   }
 

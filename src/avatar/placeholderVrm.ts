@@ -66,6 +66,8 @@ const headExtras = [
 
 const CHIBI_BODY = 0.4;
 const CHIBI_HEAD = 2.2;
+/** 三頭身的頭要放大幾倍；給 headSize 用。 */
+export const THREE_HEADS = 1.23;
 
 const times = ([x, y, z]: Vec3, by: number): Vec3 => [x * by, y * by, z * by];
 const resize = <T extends { center: Vec3; size: Vec3 }>(box: T, by: number): T => ({
@@ -73,8 +75,8 @@ const resize = <T extends { center: Vec3; size: Vec3 }>(box: T, by: number): T =
   center: times(box.center, by),
   size: times(box.size, by),
 });
-const shrinkBody = (part: Part): Part => ({
-  ...resize(part, part.bone === 'head' ? CHIBI_HEAD : CHIBI_BODY),
+const shrinkBody = (part: Part, headSize: number): Part => ({
+  ...resize(part, part.bone === 'head' ? headSize : CHIBI_BODY),
   at: times(part.at, CHIBI_BODY),
 });
 
@@ -112,13 +114,15 @@ interface PlaceholderOptions {
   lift?: number;
   /** 頭大身體小的 Q 版比例。 */
   chibi?: boolean;
+  /** Q 版的頭放大幾倍；沒有寫就是二頭身。 */
+  headSize?: number;
 }
 
 export function buildPlaceholderVrm(
   specVersion: '0' | '1' = '1',
-  { scale = 1, lift = 0, chibi = false }: PlaceholderOptions = {},
+  { scale = 1, lift = 0, chibi = false, headSize = CHIBI_HEAD }: PlaceholderOptions = {},
 ): ArrayBuffer {
-  const person = chibi ? parts.map(shrinkBody) : parts;
+  const person = chibi ? parts.map((part) => shrinkBody(part, headSize)) : parts;
   // VRM 0.x 的模型背對 +Z，等於把整個人繞 Y 軸轉 180 度。
   const turn = specVersion === '1' ? scale : -scale;
   const face = ([x, y, z]: Vec3): Vec3 => [x * turn, y * scale, z * turn];
@@ -144,7 +148,7 @@ export function buildPlaceholderVrm(
   };
   person.forEach((part, bone) => addBox(bone, part));
   headExtras.forEach((extra) => {
-    const box = chibi ? resize(extra, CHIBI_HEAD) : extra;
+    const box = chibi ? resize(extra, headSize) : extra;
     addBox(parts.findIndex((p) => p.bone === 'head'), box);
   });
   childrenOf.forEach((children, bone) => {

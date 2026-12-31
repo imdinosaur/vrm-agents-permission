@@ -6,6 +6,7 @@ import frolicClip from './clips/frolic.json';
 import hammerClip from './clips/hammer.json';
 import rageClip from './clips/rage.json';
 import { bonesOf } from './moving';
+import { between } from './posing';
 import type { BoneName } from './rig';
 import { type Bones, type Rotation, toQuaternion, toRotation } from './rotation';
 
@@ -108,19 +109,21 @@ const RAISED = {
 const STRUCK = {
   normal: { rightShoulder: [0, 0, 0], rightUpperArm: [0, 0.9, 0.8], rightLowerArm: [0.8, 1.47, -1.07] },
   chibi: { rightShoulder: [0, 0.3, 0], rightUpperArm: [0, 0.55, -0.15], rightLowerArm: [0, 0.1, -0.1] },
+  /** 三頭身的槌子比較小，手要抬高一點，才不會敲在螢幕的最下面。 */
+  slender: { rightShoulder: [0, 0.3, 0], rightUpperArm: [0, 0.55, -0.45], rightLowerArm: [0, 0.1, -0.2] },
 } satisfies Record<string, Bones>;
 /** 槌子的柄往前（正）往後倒、往外側倒多少（弧度），0 是直立。 */
 const TILT = {
   normal: { raised: { ahead: -0.8, aside: 0.2 }, struck: { ahead: 0.05, aside: 0.05 } },
   chibi: { raised: { ahead: -0.7, aside: 0.85 }, struck: { ahead: 0.3, aside: 0.3 } },
 } as const;
-/** 一般身材只看上半身時，彎腰和蹲下只做幾成，臉才不會跟著掉出畫面。 */
-const UPRIGHT = 0.2;
+/** 只看上半身時，彎腰和蹲下只做幾成，臉和槌子才不會跟著掉出畫面；二頭身的腿短，照做就好。 */
+const UPRIGHT = { normal: 0.2, twoHeads: 1, threeHeads: 0.5 } as const;
 
-/** 腰和高低的動作變小，其他照舊。 */
-function straighten(pose: Pose): Pose {
-  const torso = Object.fromEntries((['hips', 'spine', 'chest'] as const).map((bone) => [bone, (pose.bones[bone] ?? [0, 0, 0]).map((angle) => angle * UPRIGHT) as unknown as Rotation]));
-  return { ...pose, bones: { ...pose.bones, ...torso }, step: { ...pose.step, up: pose.step.up * UPRIGHT } };
+/** 腰和高低的動作只做 kept（0～1），其他照舊。 */
+function straighten(pose: Pose, kept: number): Pose {
+  const torso = Object.fromEntries((['hips', 'spine', 'chest'] as const).map((bone) => [bone, (pose.bones[bone] ?? [0, 0, 0]).map((angle) => angle * kept) as unknown as Rotation]));
+  return { ...pose, bones: { ...pose.bones, ...torso }, step: { ...pose.step, up: pose.step.up * kept } };
 }
 
 const TO_ARM: readonly BoneName[] = ['hips', 'spine', 'chest', 'rightShoulder', 'rightUpperArm', 'rightLowerArm'];
@@ -137,14 +140,14 @@ function wristFor(bones: Bones, ahead: number, aside: number): Rotation {
 /** 掄起大木槌敲螢幕三下，最後一下最用力。身體照片段，右手依身材另外擺。 */
 export const hammering: Act = {
   armed: true,
-  pose(seconds, { chibi, whole }) {
+  pose(seconds, { chibi, slender = 0, whole }) {
     const acted = poseOf(momentOf(hammer, seconds), { angry: 1 });
-    const pose = chibi || whole ? acted : straighten(acted);
+    const kept = chibi ? MathUtils.lerp(UPRIGHT.twoHeads, UPRIGHT.threeHeads, slender) : UPRIGHT.normal;
+    const pose = whole ? acted : straighten(acted, kept);
     const swing = swingAt(seconds);
     const body = chibi ? 'chibi' : 'normal';
-    const arm = Object.fromEntries(
-      (['rightShoulder', 'rightUpperArm', 'rightLowerArm'] as const).map((bone) => [bone, RAISED[body][bone].map((angle, axis) => MathUtils.lerp(angle, STRUCK[body][bone][axis]!, swing)) as unknown as Rotation]),
-    );
+    const struck = chibi ? between(STRUCK.chibi, STRUCK.slender, slender) : STRUCK.normal;
+    const arm = between(RAISED[body], struck, swing);
     const bones: Bones = { ...pose.bones, ...arm, ...GRIP };
     const tilt = (way: 'ahead' | 'aside') => MathUtils.lerp(TILT[body].raised[way], TILT[body].struck[way], swing);
     return { ...pose, bones: { ...bones, rightHand: wristFor(bones, tilt('ahead'), tilt('aside')) } };

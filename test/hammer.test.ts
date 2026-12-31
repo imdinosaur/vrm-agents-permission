@@ -21,7 +21,7 @@ async function swing({ version, chibi }: (typeof BODIES)[number], shot: Shot = '
   const avatar = new Avatar(await vrmFactory(buildPlaceholderVrm(version, { chibi }))());
   const scene = new Scene();
   scene.add(avatar.rig.root);
-  const hammer = new Hammer(avatar.rig, scene);
+  const hammer = new Hammer(avatar, scene);
   const camera = new PerspectiveCamera(30, 1, 0.1, 100);
   const stage: Stage = { chibi, whole: shot === 'whole', exits: [-6, 6], seconds: 3.35 };
   /** 演到第 seconds 秒，回傳槌面在世界和畫面的哪裡、朝哪裡。 */
