@@ -1,6 +1,7 @@
 /** 動作一覽要放哪些：照 src/patience.ts 輪流的順序，實際看得到什麼就有什麼。 */
-import type { ActName, Sound } from '../../src/avatar/calling';
+import { type ActName, JOINT_ACTS, type Sound } from '../../src/avatar/calling';
 import { CRUMBLE, PETRIFY, RESTORE } from '../../src/avatar/stone/timing';
+import { JOINT_SHOWN } from '../../src/company';
 import { backOut, DUCK, PAUSE, RISE, SHOWN } from '../../src/entrance';
 import { PATIENCE, STONE_TURN, TURN, TURNS } from '../../src/patience';
 import type { Shot } from '../../src/view';
@@ -17,6 +18,10 @@ const ABOUT: Readonly<Record<ActName, { readonly name: string; readonly about: s
   frolicking: { name: '手舞足蹈', about: '左踢右踢、張開手腳跳起來，再左右擺動。' },
   raging: { name: '原地發瘋', about: '抱頭亂甩、縮成一團、仰天大叫，再邊轉圈邊跺腳。' },
   hammering: { name: '掄槌子', about: '掄起大木槌敲螢幕三下，越敲越用力，螢幕跟著裂開。' },
+  chasing: { name: '你追我跑', about: '第一個舉著手逃，後面的伸長手追，一個接一個跳過同一個地方。' },
+  colliding: { name: '撞成一團', about: '從兩邊跑向對方，煞不住撞在一起，彈開後頭昏；三個人時，中間那個被夾住。' },
+  chorus: { name: '齊舞', about: '排成一排跳同一支舞，左右對稱，越跳越開。' },
+  cheering: { name: '波浪舞', about: '一個接一個舉起雙手跳起來，像球場的觀眾。' },
   petrified: { name: '變成石頭', about: '伸出手、發抖、僵住，從腳開始變成石頭，倒在地上。' },
   crumbled: { name: '碎掉', about: '石頭出現裂縫，一塊塊掉下來，堆成一堆。' },
   restored: { name: '重組回來', about: '石頭掃成網格，重新站起來，變回原本的樣子，開心地跳一下。' },
@@ -39,11 +44,13 @@ export interface Entry {
   readonly duck: number;
   /** 演一輪多久（秒），包含縮下去之後停頓的時間。 */
   readonly length: number;
+  /** 要兩、三個人一起演。 */
+  readonly joint: boolean;
 }
 
-const entry = (act: ActName, shot: Shot, when: string, times: Partial<Pick<Entry, 'rise' | 'shown' | 'duck' | 'length'>> = {}): Entry => {
-  const { rise = RISE, shown = SHOWN, duck = DUCK } = times;
-  return { act, shot, ...ABOUT[act], when, rise, shown, duck, length: times.length ?? shown + duck + PAUSE };
+const entry = (act: ActName, shot: Shot, when: string, times: Partial<Pick<Entry, 'rise' | 'shown' | 'duck' | 'length' | 'joint'>> = {}): Entry => {
+  const { rise = RISE, shown = SHOWN, duck = DUCK, joint = false } = times;
+  return { act, shot, ...ABOUT[act], when, rise, shown, duck, joint, length: times.length ?? shown + duck + PAUSE };
 };
 
 const loud = (): Entry[] => {
@@ -63,6 +70,7 @@ export const STONE_MINUTES = Math.round((PATIENCE + (STONE_TURN - 1) * TURN) / 6
 export const ENTRIES: readonly Entry[] = [
   entry('peeking', 'peek', `前 ${PATIENCE} 秒`, { shown: PATIENCE }),
   ...loud(),
+  ...JOINT_ACTS.map((act) => entry(act, 'whole', '兩個以上在等時，隨機', { shown: JOINT_SHOWN, joint: true })),
   entry('petrified', 'whole', `約 ${STONE_MINUTES} 分鐘後`, { shown: Infinity, length: PETRIFY.still + 1.5 }),
   entry('restored', 'whole', '變成石頭後被允許', { rise: 0, shown: RESTORE.duck, duck: RESTORE.end - RESTORE.duck }),
   entry('crumbled', 'whole', '變成石頭後被拒絕', { rise: 0, shown: Infinity, length: CRUMBLE.end + 0.6 }),

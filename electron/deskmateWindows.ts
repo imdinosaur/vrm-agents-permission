@@ -28,6 +28,8 @@ interface Deskmate {
   spot: Point;
   /** 佔滿整個螢幕（工作列除外，才點得到系統匣的圖示）。 */
   big: boolean;
+  /** 變大時到誰的螢幕上；一起演的人要在同一個螢幕，平常是自己。 */
+  host?: Deskmate;
   /** 正跟著滑鼠走。 */
   following?: ReturnType<typeof setInterval>;
 }
@@ -35,6 +37,9 @@ interface Deskmate {
 /** 離這個位置最近的螢幕；用視窗中央判斷，跨在兩個螢幕中間時選佔得比較多的。 */
 const areaNear = ({ x, y }: Point): Rectangle =>
   screen.getDisplayNearestPoint({ x: x + Math.round(WINDOW.width / 2), y: y + Math.round(WINDOW.height / 2) }).workArea;
+
+/** 變大時佔滿的範圍。 */
+const stageFor = ({ spot, host }: Deskmate): Rectangle => areaNear(host?.spot ?? spot);
 
 const positionOf = (window: BrowserWindow): Point => {
   const [x = 0, y = 0] = window.getPosition();
@@ -64,7 +69,7 @@ export class DeskmateWindows {
     ipc.on('catch-mouse', (_event, name: unknown, on: unknown) => this.withNamed(name, (mate) => this.catchMouse(mate, on === true)));
     ipc.on('grab', (_event, name: unknown) => this.withNamed(name, (mate) => this.grab(mate)));
     ipc.on('release', (_event, name: unknown) => this.withNamed(name, (mate) => this.release(mate)));
-    ipc.handle('expand', (_event, name: unknown, on: unknown) => this.expand(name, on === true));
+    ipc.handle('expand', (_event, name: unknown, on: unknown, host: unknown) => this.expand(name, on === true, host));
     // 換解析度、移動工作列、接上或拔掉螢幕。
     const rearrange = () => this.all.forEach((mate) => this.goHome(mate));
     screen.on('display-metrics-changed', rearrange);
@@ -139,24 +144,25 @@ export class DeskmateWindows {
   }
 
   /** 變大或變回來；回傳平常的位置（身體中心）在新視窗的哪裡，網頁才能從原地開始變大。 */
-  private expand(name: unknown, on: boolean): number {
+  private expand(name: unknown, on: boolean, host: unknown): number {
     let center = WINDOW.width / 2;
     this.withNamed(name, (mate) => {
       this.release(mate);
       mate.big = on;
+      mate.host = undefined;
+      this.withNamed(host, (other) => (mate.host = other));
       this.goHome(mate);
       if (!on) return;
       mate.window.moveTop();
-      const area = areaNear(mate.spot);
+      const area = stageFor(mate);
       center += settle(mate.spot, area).x - area.x;
     });
     return center;
   }
 
   private goHome(mate: Deskmate): void {
-    const area = areaNear(mate.spot);
-    if (mate.big) mate.window.setBounds(area);
-    else this.move(mate, settle(mate.spot, area));
+    if (mate.big) mate.window.setBounds(stageFor(mate));
+    else this.move(mate, settle(mate.spot, areaNear(mate.spot)));
   }
 
   /** 大小也一起指定：只移動位置的話，螢幕有縮放時視窗會越拖越大。 */

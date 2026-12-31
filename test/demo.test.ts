@@ -26,3 +26,12 @@ it('沒有人在等時回覆也沒關係', () => {
   demo.answer();
   expect(demo.read().total).toBe(0);
 });
+
+it('補到指定的人數，已經夠了就不變', () => {
+  const demo = new DemoSessions();
+  demo.ask();
+  demo.gather(3);
+  expect(demo.read().waiting.map(({ source }) => source)).toEqual(SOURCES);
+  demo.gather(2);
+  expect(demo.read().total).toBe(3);
+});

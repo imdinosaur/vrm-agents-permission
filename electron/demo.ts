@@ -14,6 +14,11 @@ export class DemoSessions {
     this.waiting = [...this.waiting, { id: this.count, source, name: `測試 ${this.count}（${source}）` }];
   }
 
+  /** 不到 count 個在等時補滿，才看得到一起演的動作。 */
+  gather(count: number): void {
+    while (this.waiting.length < count) this.ask();
+  }
+
   /** 等最久的那個得到回覆。 */
   answer(refused = false): void {
     const [first, ...others] = this.waiting;

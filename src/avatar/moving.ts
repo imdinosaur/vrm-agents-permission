@@ -7,35 +7,35 @@ import leapClip from './clips/leap.json';
 import runClip from './clips/run.json';
 import { type Bones, toRotation } from './rotation';
 
-const dance: Clip = danceClip;
+export const dance: Clip = danceClip;
 /** 從跑步騰空跳過去，再落地。 */
 const leap: Clip = leapClip;
 /** 左右腳各一步，頭尾接得起來。 */
-const run: Clip = runClip;
+export const run: Clip = runClip;
 
 export const bonesOf = ({ bones }: Moment): Bones => Object.fromEntries([...bones].map(([bone, turn]) => [bone, toRotation(turn)]));
 
 const RUN_SECONDS = secondsOf(run);
 /** 一秒跑幾個腿長。 */
-const SPEED = run.along.at(-1)! / RUN_SECONDS;
-const LEAP_SECONDS = secondsOf(leap);
-const LEAP_LENGTH = leap.along.at(-1)!;
+export const SPEED = run.along.at(-1)! / RUN_SECONDS;
+export const LEAP_SECONDS = secondsOf(leap);
+export const LEAP_LENGTH = leap.along.at(-1)!;
 /** 跳完時接回跑步的第幾秒，兩邊的姿勢最像；最後 REJOIN 秒慢慢換過去。 */
 const RESUME = 0.3;
 const REJOIN = 0.27;
 /** 跑步的第幾秒腳踩到地；起跳和落地是跳躍的第幾秒。 */
 const STEPS = [0.3, 0.66] as const;
-const TAKE_OFF = 0.23;
-const LANDING = 1;
+export const TAKE_OFF = 0.23;
+export const LANDING = 1;
 
 /** 比原本的動作快多少，才有慌張的感覺；Q 版腿短，要跑得更快。 */
 const HURRY = { chibi: 1.6, normal: 1.15 } as const;
 /** 再快就看不清楚腳步了。 */
 const FASTEST = 2.2;
 /** 騰空時跳多高，以片段裡的高度為 1；一般身材的腿長，照原本的高度，佔滿螢幕時臉會跳出上緣。 */
-const JUMP = { chibi: 1, normal: 0.45 } as const;
+export const JUMP = { chibi: 1, normal: 0.45 } as const;
 /** 身體朝向旁邊多少（弧度）；不完全側面，才看得到臉。 */
-const SIDEWAYS = 1.2;
+export const SIDEWAYS = 1.2;
 
 /** 從螢幕的一邊跑到另一邊，折返幾次剛好用完這次出現的時間，縮下去時人已經在畫面外。 */
 function courseOf({ exits: [left, right], seconds, chibi }: Stage) {
@@ -48,10 +48,10 @@ function courseOf({ exits: [left, right], seconds, chibi }: Stage) {
   return { once, jumpAt, rate: Math.min((passes * once) / seconds, FASTEST) };
 }
 
-const again = (seconds: number) => MathUtils.euclideanModulo(seconds, RUN_SECONDS);
+export const again = (seconds: number) => MathUtils.euclideanModulo(seconds, RUN_SECONDS);
 
 /** 出發後第 seconds 秒的樣子；along 是跑了多遠。 */
-function runAt(seconds: number, jumpAt: number): Moment {
+export function runAt(seconds: number, jumpAt: number): Moment {
   const jumping = seconds - jumpAt;
   if (jumping < 0) return { ...momentOf(run, again(jumping)), along: seconds * SPEED };
   const landed = jumping - LEAP_SECONDS;
@@ -111,7 +111,7 @@ function roamOf({ exits: [left, right] }: Stage): { readonly far: number; readon
 }
 
 /** 高舉著手亂揮；swing：-1～1。Q 版的手臂短，舉太高會埋進頭髮裡。 */
-const flailing = (side: 'left' | 'right', chibi: boolean, swing: number): Bones => {
+export const flailing = (side: 'left' | 'right', chibi: boolean, swing: number): Bones => {
   const mirror = side === 'left' ? 1 : -1;
   const [lift, bend] = [(chibi ? 0.4 : 0.9) + swing * 0.35, 0.35 + swing * 0.45];
   return { [`${side}Shoulder`]: [0, 0, 0.12 * mirror], [`${side}UpperArm`]: [0, -0.35 * mirror, lift * mirror], [`${side}LowerArm`]: [0, -0.2 * mirror, bend * mirror], [`${side}Hand`]: [0, 0, swing * 0.4 * mirror] };
@@ -146,7 +146,7 @@ export const scrambling: Act = {
   },
 };
 
-const DANCE_RATE = 1.15;
+export const DANCE_RATE = 1.15;
 /** 片段裡每隔多久（秒）踩一次拍子。 */
 const DANCE_BEAT = 0.6;
 

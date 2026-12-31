@@ -34,10 +34,10 @@ export class Entrance {
   private hidden = 0;
   private resizing = false;
 
-  /** seconds：第一個動作從第幾秒開始演；resize：視窗要變成佔滿螢幕，或變回平常的大小。 */
+  /** seconds：第一個動作從第幾秒開始演；resize：視窗要變成佔滿螢幕，或變回平常的大小；wanted 是接下來要演的。 */
   constructor(
     seconds: number,
-    private readonly resize: (big: boolean) => Promise<void>,
+    private readonly resize: (big: boolean, wanted: Mood) => Promise<void>,
   ) {
     this.seconds = seconds;
   }
@@ -56,9 +56,11 @@ export class Entrance {
     return this.height === 1;
   }
 
-  update(delta: number, wanted: Mood): void {
+  /** clock：一起演的動作現在該演到第幾秒；每個人換好視窗的時間差一點，照這個才會同時。 */
+  update(delta: number, wanted: Mood, clock = this.seconds + delta): void {
     this.seconds += delta;
     this.leaving = this.resizing || wanted.turn !== this.mood.turn;
+    if (this.mood.party && !this.leaving) this.seconds = Math.max(0, clock);
     if (!this.leaving) {
       this.height = Math.min(1, this.height + delta / RISE);
       this.hidden = 0;
@@ -77,7 +79,7 @@ export class Entrance {
     };
     if (isBig(wanted) === this.big) return swap();
     this.resizing = true;
-    this.resize(isBig(wanted))
+    this.resize(isBig(wanted), wanted)
       .then(swap)
       .catch((error: unknown) => console.error('視窗沒有辦法改變大小', error))
       .finally(() => (this.resizing = false));

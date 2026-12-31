@@ -8,6 +8,7 @@ import type { RigFactory } from './avatar/rig';
 import { Stone } from './avatar/stone/stone';
 import { CRUMBLE, RESTORE, restoringAt } from './avatar/stone/timing';
 import { desktopWindow } from './bridge';
+import { JOINT_SHOWN } from './company';
 import { Cracks } from './cracks';
 import { Dragging } from './dragging';
 import { backOut, Entrance, SHOWN } from './entrance';
@@ -16,7 +17,7 @@ import type { Painter } from './painter';
 import { type Mood, STONE_TURN } from './patience';
 import { createLights } from './scene/lights';
 import css from './style.css?inline';
-import { aim, exitsOf, type Framing, framingOf, hidingDepth, pixelOf, type Shot } from './view';
+import { aim, crowdScale, exitsOf, type Framing, framingOf, hidingDepth, pixelOf, type Shot } from './view';
 
 /** 淡出多久（毫秒）；要和 style.css 一致。 */
 const FADE_MS = 400;
@@ -49,6 +50,8 @@ function openWindow(name: string, title: string): Window {
 
 /** 桌面上的一個位子：自己的視窗、角色和名牌。 */
 export class Seat {
+  /** 視窗的名稱，每個人都不一樣。 */
+  readonly id: string;
   private readonly view: Window;
   private readonly paper: CanvasRenderingContext2D;
   private readonly tag: HTMLElement;
@@ -84,8 +87,8 @@ export class Seat {
     onCalm: () => void,
     private readonly trailChance: number,
   ) {
-    const windowId = windowName(slot, ++opened);
-    this.view = openWindow(windowId, `VRM 授權提醒 ${slot + 1}`);
+    this.id = windowName(slot, ++opened);
+    this.view = openWindow(this.id, `VRM 授權提醒 ${slot + 1}`);
     const { document: page } = this.view;
     const canvas = page.createElement('canvas');
     const paper = canvas.getContext('2d');
@@ -99,10 +102,10 @@ export class Seat {
     this.note = Object.assign(page.createElement('div'), { className: 'note', hidden: true });
     page.body.append(canvas, this.tag, this.note);
 
-    const frame = desktopWindow(windowId);
+    const frame = desktopWindow(this.id);
     this.dragging = new Dragging(canvas, frame, onCalm);
-    this.entrance = new Entrance(slot * PHASE, async (big) => {
-      this.home = await frame.expand(big);
+    this.entrance = new Entrance(slot * PHASE, async (big, { party }) => {
+      this.home = await frame.expand(big, party?.host);
     });
 
     this.scene.add(...createLights());
@@ -154,12 +157,12 @@ export class Seat {
     this.note.hidden = note === '';
   }
 
-  /** 演一小段再畫出來；有該發出的聲音時回傳。 */
-  update(delta: number, mood: Mood): Sound | null {
+  /** 演一小段再畫出來；有該發出的聲音時回傳。clock：一起演的動作該演到第幾秒。 */
+  update(delta: number, mood: Mood, clock?: number): Sound | null {
     if (this.farewell) return this.depart(delta);
     if (!this.avatar || !this.visible) return null; // 藏起來時不用畫
     const { mood: before, seconds } = this.entrance;
-    this.entrance.update(delta, this.possible(mood));
+    this.entrance.update(delta, this.possible(mood), clock);
     const asleep = this.still;
     this.pose(this.avatar, delta);
     this.playTrail(delta);
@@ -307,22 +310,24 @@ export class Seat {
   }
 
   private framingOf({ bust }: Avatar): Framing {
-    const { mood: { whole, growth }, big } = this.entrance;
+    const { mood: { whole, growth, party }, big } = this.entrance;
     const shot: Shot = whole ? 'whole' : big ? 'half' : 'peek';
-    return framingOf(bust, this.size, this.home, shot, growth);
+    return framingOf(bust, this.size, this.home, shot, growth, party?.count);
   }
 
   private stageOf({ bust, rig: { chibi } }: Avatar, framing: Framing): Stage {
     const [left, right] = exitsOf(bust, this.size, framing);
-    return { chibi, whole: this.entrance.mood.whole, exits: [left / bust.leg, right / bust.leg], seconds: SHOWN };
+    const { whole, party } = this.entrance.mood;
+    const stage = { chibi, whole, exits: [left / bust.leg, right / bust.leg], seconds: SHOWN } as const;
+    return party ? { ...stage, seconds: JOINT_SHOWN, party: { index: party.index, count: party.count, tall: bust.top / bust.leg } } : stage;
   }
 
   /** 名牌跟著頭頂，佔滿螢幕時跟著變大，但不會跑出上緣。 */
   private placeTag(avatar: Avatar): void {
     const crown = this.stone?.crown ?? avatar.crown;
     const { height } = this.size;
-    const { big, rise, mood: { growth } } = this.entrance;
-    const scale = MathUtils.lerp(1, BIG_TAG * Math.min(1, height / TALL), growth);
+    const { big, rise, mood: { growth, party } } = this.entrance;
+    const scale = MathUtils.lerp(1, BIG_TAG * Math.min(1, height / TALL) * crowdScale(party?.count ?? 1), growth);
     const { x, y } = pixelOf(crown, this.camera, this.size);
     const lowest = this.tag.offsetHeight * scale + TAG_MARGIN;
     this.hint.hidden = !big || this.farewell !== null;

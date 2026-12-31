@@ -111,6 +111,13 @@ function startDemo(page: BrowserWindow): { readonly sessions: DemoSessions; read
       { label: '模擬允許（等最久的離開）', click: () => sessions.answer() },
       { label: '模擬拒絕（等最久的離開）', click: () => sessions.answer(true) },
       { label: '移動時都有殘影（從頭開始）', type: 'checkbox', click: ({ checked }) => void page.loadURL(checked ? `${PAGE}?trail` : PAGE) },
+      {
+        label: '三個一起演（從頭開始）',
+        click: () => {
+          sessions.gather(3);
+          void page.loadURL(`${PAGE}?together`);
+        },
+      },
       { label: '直接等到最後（從頭開始）', click: () => void page.loadURL(`${PAGE}?stone`) },
       { type: 'separator' },
     ],

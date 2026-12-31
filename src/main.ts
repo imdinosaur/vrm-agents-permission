@@ -1,5 +1,6 @@
 /** 有 session 等你授權時才出現的角色，全部由這個看不見的網頁來畫。 */
 import type { Waiting } from '../shared/windows';
+import { Company, LEAD } from './company';
 import { blocks, modelPicker } from './models';
 import { Noise } from './noise';
 import { createPainter } from './painter';
@@ -15,6 +16,8 @@ const FIRST_VOLUME = 0.3;
 const options = new URLSearchParams(location.search);
 /** 每次出現時，會移動的動作有多少機率帶著 Sandevistan 殘影；測試模式可以改成每次都有。 */
 const TRAIL_CHANCE = options.has('trail') ? 1 : 0.1;
+/** 兩個以上在等時，每次出現有多少機率一起演；測試模式可以改成每次都是。 */
+const TOGETHER_CHANCE = options.has('together') ? 1 : 0.3;
 
 const painter = createPainter({
   onLost: () => console.warn('顯示卡中斷了繪圖，恢復後會自動重新載入'),
@@ -22,6 +25,7 @@ const painter = createPainter({
 });
 const modelFor = modelPicker(painter.upload);
 const patience = new Patience();
+const company = new Company(TOGETHER_CHANCE);
 const noise = new Noise();
 
 let seating: Seating = new Map();
@@ -100,7 +104,7 @@ function draw(): void {
   }, FRAME_MS);
 }
 
-/** 等最久的那個負責變大和發出聲音，其他人繼續探頭；全部一起吵的話，什麼都看不到。 */
+/** 等最久的那個負責變大和發出聲音，其他人繼續探頭；全部各自吵的話，什麼都看不到。抽到一起演時，才一起變大。 */
 function play(delta: number): void {
   const [first] = seats.values(); // Map 照加入的順序排，第一個就是等最久的
   if (first?.visible) patience.update(delta);
@@ -112,8 +116,9 @@ function play(delta: number): void {
   if (seats.size + departing.size === 0) draw(); // 最後一個也演完離開了
   if (first?.still) noise.rest(); // 石頭不會再出聲，不要佔著喇叭
   const { mood } = patience;
+  const parts = company.cast(mood, [...seats.values()].filter(({ visible }) => visible).map(({ id }) => id));
   for (const seat of seats.values()) {
-    const sound = seat.update(delta, seat === first ? mood : PEEKING);
+    const sound = seat.update(delta, parts.get(seat.id) ?? (seat === first ? mood : PEEKING), patience.since - LEAD);
     if (sound) noise.play(sound, FIRST_VOLUME + (1 - FIRST_VOLUME) * mood.growth);
   }
 }

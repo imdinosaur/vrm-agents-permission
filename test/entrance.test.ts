@@ -70,3 +70,18 @@ it('縮下去的途中，動作和大小都還是原本的', async () => {
   expect(entrance).toMatchObject({ mood: FIRST, leaving: true });
   expect(entrance.rise).toBeGreaterThan(0);
 });
+
+it('一起演的動作照共用的時鐘走，視窗慢一點才換好也一樣；要縮下去時接著演完', async () => {
+  const JOINT: Mood = { ...SECOND, act: 'chorus', party: { index: 1, count: 2, host: 'a' } };
+  const { entrance, run, resized } = start();
+  run(PEEKING, 1);
+  run(JOINT, 1);
+  await resized();
+  entrance.update(1 / 30, JOINT, -0.2); // 比大家早換好
+  expect(entrance.seconds).toBe(0);
+  entrance.update(1 / 30, JOINT, 0.8);
+  expect(entrance.seconds).toBe(0.8);
+  entrance.update(0.1, PEEKING, 0);
+  expect(entrance).toMatchObject({ mood: JOINT, leaving: true });
+  expect(entrance.seconds).toBeCloseTo(0.9);
+});

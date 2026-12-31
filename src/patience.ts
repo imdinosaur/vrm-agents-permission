@@ -39,6 +39,8 @@ export interface Mood {
   readonly growth: number;
   /** 第幾次出現，0 是平常的探頭；換下一次時要先縮下去。 */
   readonly turn: number;
+  /** 和別人一起演時，自己是第幾個、總共幾個；host：到誰的螢幕上演（視窗名稱）。 */
+  readonly party?: { readonly index: number; readonly count: number; readonly host: string };
 }
 
 export const PEEKING: Mood = { act: 'peeking', whole: false, growth: 0, turn: 0 };
@@ -71,6 +73,11 @@ export class Patience {
   /** 全部都回覆完了，下一次從頭算。 */
   reset(): void {
     this.waited = 0;
+  }
+
+  /** 輪到這一次之後幾秒了；一起演的人都看這個時鐘，才會同時。 */
+  get since(): number {
+    return Math.max(0, this.waited - PATIENCE) % TURN;
   }
 
   get mood(): Mood {

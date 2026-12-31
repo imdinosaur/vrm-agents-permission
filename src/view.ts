@@ -19,6 +19,14 @@ const WHOLE_DISTANCE = 3;
 /** 看全身時腳底下留的空間，以身高為 1；鞋尖比較靠近鏡頭，看起來會低一點。 */
 const UNDER_FEET = 0.025;
 
+/** 好幾個人一起演時，每個人縮小成幾倍；第幾個數字就是幾個人。 */
+const CROWD = [1, 1, 0.85, 0.72] as const;
+/** 排成一排時相隔多遠，以身高為 1。 */
+export const SPACING = 0.62;
+
+/** count 個人一起演時，每個人是平常的幾倍大。 */
+export const crowdScale = (count: number): number => CROWD[Math.min(count, CROWD.length - 1)]!;
+
 /** 要露出多少：探頭、上半身，或整個人。 */
 export type Shot = 'peek' | 'half' | 'whole';
 
@@ -35,16 +43,21 @@ export interface Framing {
   readonly distance: number;
 }
 
-/** home：平常大小時身體中心的位置；growth：0 是平常的大小，1 是佔滿螢幕。 */
-export function framingOf({ neck, top, head }: Bust, { width, height }: Size, home: number, shot: Shot, growth: number): Framing {
+/**
+ * home：平常大小時身體中心的位置；growth：0 是平常的大小，1 是佔滿螢幕。
+ * count：幾個人一起演；大家都從螢幕中央算起，而且一樣高，才對得上彼此的位置。
+ */
+export function framingOf({ neck, top, head }: Bust, { width, height }: Size, home: number, shot: Shot, growth: number, count = 1): Framing {
   const whole = shot === 'whole';
   const cut = whole ? -top * UNDER_FEET : neck - head * CUT[shot];
   // 以露出來的部分在畫面上多高來算，上半身和全身輪流出現時，才會每次都比上次大。
   const small = (HEAD_PIXELS / head) * (top - neck + head * CUT[shot === 'peek' ? 'peek' : 'half']);
-  const full = Math.max(small, height * FILL[whole ? 'whole' : 'half']);
+  const roomy = height * FILL[whole ? 'whole' : 'half'] * crowdScale(count);
+  // 直立的螢幕比較窄，要再縮小，左右兩邊的人才站得下。
+  const full = Math.max(small, count > 1 ? Math.min(roomy, width / ((count - 1) * SPACING + 1.3)) : roomy);
   return {
     scale: (small * (full / small) ** growth) / (top - cut), // 每一級放大的倍數一樣
-    x: MathUtils.lerp(home, width / 2, MathUtils.smoothstep(growth, 0, 1)),
+    x: count > 1 ? width / 2 : MathUtils.lerp(home, width / 2, MathUtils.smoothstep(growth, 0, 1)),
     cut,
     eyes: whole ? top / 2 : neck + head * 0.4,
     distance: whole ? top * WHOLE_DISTANCE : head * HALF_DISTANCE,

@@ -81,9 +81,11 @@ it.each(TRAVELLING)('%s 一路留下殘影，數量有上限，換動作之前�
 it.each(STAYING)('%s 待在原地，看不到任何殘影', async (act) => {
   const { avatar, trail, run, start, drawn } = await perform(act);
   await start();
+  run(FRAME);
+  const place = avatar.moved.x; // 一起演的動作站在旁邊，不是正中間
   for (let time = 0; time < 3; time += FRAME) {
     run(FRAME);
-    expect(avatar.moved.x).toBe(0); // 之後改成會移動的話，要加上 travels
+    expect(avatar.moved.x).toBe(place); // 之後改成會移動的話，要加上 travels
     expect(drawn().size).toBe(0);
   }
   trail.dispose();

@@ -1,12 +1,15 @@
 /** 動作一覽：把角色會做的每個動作排在一起看。只在開發時用（pnpm actions），不會放進程式裡。 */
 import { Avatar } from '../../src/avatar/avatar';
 import { ACTS } from '../../src/avatar/calling';
+import type { RigFactory } from '../../src/avatar/rig';
 import { blocks, load } from '../../src/models';
 import { Noise } from '../../src/noise';
 import { createPainter } from '../../src/painter';
+import { CREW } from '../../src/company';
 import { PATIENCE, TURN, TURNS } from '../../src/patience';
 import { ENTRIES, type Entry, SOUND_NAMES, STONE_MINUTES } from './list';
 import { Performer } from './performer';
+import { Troupe } from './troupe';
 
 /** 和實際一樣，一秒畫 30 張。 */
 const FRAME_MS = 1000 / 30;
@@ -20,7 +23,7 @@ const [status, dialog, time, play, speed] = [find('status'), find<HTMLDialogElem
 const [sound, trail] = [find<HTMLInputElement>('sound'), find<HTMLInputElement>('trail')];
 
 interface Card {
-  readonly performer: Performer;
+  readonly performer: Troupe;
   /** 平常放畫布的地方；放大時畫布會搬到上層。 */
   readonly frame: HTMLElement;
   /** 捲到畫面外時不用畫。 */
@@ -33,6 +36,7 @@ const painter = createPainter({
 });
 const noise = new Noise();
 const cards: Card[] = [];
+const crew = chooseCrew();
 let opened: Card | null = null;
 
 const watcher = new IntersectionObserver((changes) => {
@@ -42,33 +46,51 @@ const watcher = new IntersectionObserver((changes) => {
   }
 });
 
-function chooseModel(): string {
+/** 選了什麼都寫在網址上，重新載入就會照著換。 */
+function choose(option: string, value: string): void {
+  const options = new URLSearchParams(location.search);
+  options.set(option, value);
+  location.search = options.toString();
+}
+
+/** 一起演的動作要看幾個人的。 */
+function chooseCrew(): number {
+  const wanted = Number(new URLSearchParams(location.search).get('crew'));
+  const crew = wanted >= 2 && wanted <= CREW ? Math.floor(wanted) : CREW;
+  const picker = find<HTMLSelectElement>('crew');
+  for (let count = 2; count <= CREW; count++) picker.append(new Option(`${count} 個人`, `${count}`, false, count === crew));
+  picker.addEventListener('change', () => choose('crew', picker.value));
+  return crew;
+}
+
+/** 選中的模型，後面接著其他的；一起演時每個人用不一樣的。 */
+function chooseModels(): readonly [chosen: string, ...others: string[]] {
   // 只要檔名；檔案由 load 讀。
   const names = Object.keys(import.meta.glob('/models/*.vrm')).map((file) => file.slice('/models/'.length));
   const wanted = new URLSearchParams(location.search).get('model');
   const chosen = names.find((name) => name === wanted) ?? names.find((name) => name === DEFAULT_MODEL) ?? names[0] ?? '';
   const picker = find<HTMLSelectElement>('model');
   picker.append(...names.map((name) => new Option(name, name, false, name === chosen)));
-  picker.addEventListener('change', () => (location.search = new URLSearchParams({ model: picker.value }).toString()));
-  return chosen;
+  picker.addEventListener('change', () => choose('model', picker.value));
+  return [chosen, ...names.filter((name) => name !== chosen)];
 }
 
-function addButton(entry: Entry): { readonly canvas: HTMLCanvasElement; readonly frame: HTMLElement; readonly button: HTMLElement } {
+function addButton(entry: Entry): { readonly canvases: readonly HTMLCanvasElement[]; readonly frame: HTMLElement; readonly button: HTMLElement } {
   const button = Object.assign(make('button', '', 'act'), { type: 'button' });
   const frame = make('span', '', 'frame');
-  const canvas = document.createElement('canvas');
-  frame.append(canvas);
+  const canvases = Array.from({ length: entry.joint ? crew : 1 }, () => document.createElement('canvas'));
+  frame.append(...canvases); // 建立角色時要量大小，所以先放進網頁
   button.append(frame, make('strong', entry.name), make('code', entry.act), make('small', `${SHOTS[entry.shot]}，${entry.when}`));
   const item = document.createElement('li');
   item.append(button);
   find('acts').append(item);
-  return { canvas, frame, button };
+  return { canvases, frame, button };
 }
 
 function putBack(): void {
   if (!opened) return;
   const { performer, frame } = opened;
-  frame.append(performer.canvas);
+  frame.append(performer.element);
   performer.trailing = false;
   performer.playing = true;
   opened = null;
@@ -79,7 +101,7 @@ function open(card: Card): void {
   opened = card;
   const { performer } = card;
   const { entry, sounds } = performer;
-  find('stage').append(performer.canvas);
+  find('stage').append(performer.element);
   find('name').replaceChildren(`${entry.name} `, make('code', entry.act));
   find('about').textContent = `${entry.about}（${SHOTS[entry.shot]}，${entry.when}）`;
   time.max = `${entry.length}`;
@@ -142,25 +164,34 @@ function draw(now: number): void {
   }
   const { performer } = opened;
   const heard = performer.update(delta * Number(speed.value));
-  if (heard && sound.checked) noise.play(heard, 1);
+  if (sound.checked) for (const one of heard) noise.play(one, 1);
   if (performer.playing) time.value = `${performer.seconds}`;
   find('clock').textContent = `${performer.seconds.toFixed(2)} / ${performer.entry.length.toFixed(2)} 秒`;
 }
 
 async function start(): Promise<void> {
   find('order').textContent = `照實際出現的順序。先探頭 ${PATIENCE} 秒，之後每 ${TURN} 秒換一個，${TURNS.length} 次一輪；約 ${STONE_MINUTES} 分鐘都沒回應就變成石頭。點一下可以放大。`;
-  const name = chooseModel();
+  const names = chooseModels();
   let problem = '';
-  const model = await load(name, painter.upload).catch((error: unknown) => {
-    console.error(error);
-    problem = `讀不到 ${name || 'models 資料夾裡的模型'}，先用方塊人代替。`;
-    return blocks;
-  });
+  const read = (name: string): Promise<RigFactory> =>
+    load(name, painter.upload).catch((error: unknown) => {
+      console.error(error);
+      problem = `讀不到 ${name || 'models 資料夾裡的模型'}，先用方塊人代替。`;
+      return blocks;
+    });
+  const models = await Promise.all(names.slice(0, crew).map(read));
   requestAnimationFrame(draw);
   for (const entry of ENTRIES) {
-    const avatar = new Avatar(await model());
-    const { canvas, frame, button } = addButton(entry);
-    const card: Card = { performer: new Performer(entry, canvas, avatar, painter), frame, visible: true };
+    const { canvases, frame, button } = addButton(entry);
+    const count = canvases.length;
+    const members: Performer[] = [];
+    for (const [index, canvas] of canvases.entries()) {
+      const avatar = new Avatar(await models[index % models.length]!());
+      members.push(new Performer(entry, canvas, avatar, painter, entry.joint ? { index, count } : undefined));
+    }
+    const performer = new Troupe(members);
+    frame.append(performer.element);
+    const card: Card = { performer, frame, visible: true };
     button.addEventListener('click', () => open(card));
     cards.push(card);
     watcher.observe(frame);

@@ -7,7 +7,6 @@ import { ACTS, type Pose, type Sound, soundBetween, type Stage } from '../../src
 import { Stone } from '../../src/avatar/stone/stone';
 import { PETRIFY, RESTORE } from '../../src/avatar/stone/timing';
 import { Cracks } from '../../src/cracks';
-import { SHOWN } from '../../src/entrance';
 import type { Painter } from '../../src/painter';
 import { createLights } from '../../src/scene/lights';
 import { aim, exitsOf, type Framing, framingOf, hidingDepth, pixelOf, type Size } from '../../src/view';
@@ -47,6 +46,8 @@ export class Performer {
     readonly canvas: HTMLCanvasElement,
     private readonly avatar: Avatar,
     private readonly painter: Painter,
+    /** 一起演的動作裡，自己是第幾個、總共幾個。 */
+    private readonly part?: { readonly index: number; readonly count: number },
   ) {
     this.paper = canvas.getContext('2d')!;
     this.scene.add(...createLights(), avatar.rig.root);
@@ -134,14 +135,15 @@ export class Performer {
     const peeking = shot === 'peek';
     const zoom = height / (peeking ? WINDOW.height : SCREEN_HEIGHT);
     const real = { width: width / zoom, height: height / zoom };
-    const framing = framingOf(this.avatar.bust, real, real.width / 2, shot, peeking ? 0 : 1);
+    const framing = framingOf(this.avatar.bust, real, real.width / 2, shot, peeking ? 0 : 1, this.part?.count);
     return { ...framing, scale: framing.scale * zoom, x: width / 2 };
   }
 
   private stageOf(framing: Framing): Stage {
-    const { bust, rig } = this.avatar;
+    const { avatar: { bust, rig }, part, entry: { shot, shown } } = this;
     const [left, right] = exitsOf(bust, this.size, framing);
-    return { chibi: rig.chibi, whole: this.entry.shot === 'whole', exits: [left / bust.leg, right / bust.leg], seconds: SHOWN };
+    const stage = { chibi: rig.chibi, whole: shot === 'whole', exits: [left / bust.leg, right / bust.leg], seconds: shown } as const;
+    return part ? { ...stage, party: { ...part, tall: bust.top / bust.leg } } : stage;
   }
 
   private soundIn(from: number, to: number): Sound | null {
