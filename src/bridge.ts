@@ -6,6 +6,8 @@ interface Bridge {
   onWaiting(listen: (waiting: readonly Waiting[]) => void): void;
   /** 有人的回覆確定是允許還是拒絕了；一定在他離開名單之後。 */
   onAnswered(listen: (reply: Reply) => void): void;
+  /** 出來打個招呼：程式剛開時（一定在第一份名單之後），或在系統匣的選單按了「出來探頭」。 */
+  onGreet(listen: () => void): void;
   catchMouse(name: string, on: boolean): void;
   grab(name: string): void;
   release(name: string): void;

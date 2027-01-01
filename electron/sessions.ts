@@ -26,14 +26,14 @@ export interface Sessions {
   readonly answered: readonly Reply[];
 }
 
-interface Session extends Waiting {
+export interface Session extends Waiting {
   /** 對話紀錄的名稱。 */
   readonly transcript: string;
   readonly needsPermission: boolean;
 }
 
 /** 內容不完整時是 null：剛開啟的 session 還沒有狀態。 */
-function parse(text: string): Session | null {
+export function parse(text: string): Session | null {
   const { pid, sessionId, name, cwd, status, waitingFor } = (JSON.parse(text) ?? {}) as Record<string, unknown>;
   if (typeof pid !== 'number' || typeof status !== 'string') return null;
   const folder = typeof cwd === 'string' ? path.basename(cwd) : '';
@@ -61,17 +61,21 @@ export class SessionReader {
   private known = new Map<string, Session | null>();
   private readonly folder: string;
   private readonly alive: (pid: number) => boolean;
+  private readonly elsewhere: () => readonly Session[];
   private readonly replies: Replies;
 
-  constructor(folder: string, alive = isRunning) {
+  /** elsewhere：不在這個資料夾裡的 session，例如容器裡的。 */
+  constructor(folder: string, alive = isRunning, elsewhere: () => readonly Session[] = () => []) {
     this.folder = folder;
     this.alive = alive;
+    this.elsewhere = elsewhere;
     this.replies = new Replies(path.join(path.dirname(folder), 'projects'));
   }
 
   read(): Sessions {
     this.known = new Map(this.files().map((file) => [file, this.session(file)]));
-    const sessions = [...this.known.values()].filter((session) => session !== null && this.alive(session.id)) as Session[];
+    const here = [...this.known.values()].filter((session) => session !== null && this.alive(session.id)) as Session[];
+    const sessions = [...here, ...this.elsewhere()];
     const asking = sessions.filter(({ needsPermission }) => needsPermission);
     return {
       total: sessions.length,

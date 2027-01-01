@@ -1,6 +1,7 @@
 /** 有 session 等你授權時才出現的角色，全部由這個看不見的網頁來畫。 */
-import type { Waiting } from '../shared/windows';
+import type { Source } from '../shared/windows';
 import { Company, LEAD } from './company';
+import { Greeting } from './greeting';
 import { blocks, modelPicker } from './models';
 import { Noise } from './noise';
 import { createPainter } from './painter';
@@ -32,12 +33,14 @@ let seating: Seating = new Map();
 const seats = new Map<number, Seat>();
 /** 已經收到回覆，還在演離開的動作，和他是哪個 session；位子已經讓出來了。 */
 const departing = new Map<Seat, number>();
+/** 出來打招呼的人；不算在等你，所以沒有位子。 */
+let greeting: Greeting | null = null;
 let drawing: ReturnType<typeof setInterval> | undefined;
 restart();
 
-function open(slot: number, session: Waiting): Seat {
+function open(slot: number, source: Source): Seat {
   const seat = new Seat(slot, painter, () => patience.calm(), TRAIL_CHANCE);
-  modelFor(session.source)
+  modelFor(source)
     .catch((error: unknown) => {
       console.error('模型載入失敗，改用方塊人', error);
       return blocks;
@@ -55,6 +58,10 @@ function close(slot: number, id: number): void {
 }
 
 window.bridge.onWaiting((waiting) => {
+  if (waiting.length > 0) {
+    greeting?.stop();
+    greeting = null;
+  }
   const before = seating;
   seating = seatWaiting(before, waiting);
   if ([...before.values()].some(({ id }) => !waiting.some((session) => session.id === id))) patience.answered();
@@ -66,7 +73,7 @@ window.bridge.onWaiting((waiting) => {
   const missing = waiting.length - seating.size;
   const speaker = Math.min(...seating.keys());
   for (const [slot, session] of seating) {
-    const seat = seats.get(slot) ?? open(slot, session);
+    const seat = seats.get(slot) ?? open(slot, session.source);
     seats.set(slot, seat);
     seat.label(session.name, slot === speaker && missing > 0 ? `另外還有 ${missing} 個在等你` : '');
   }
@@ -75,6 +82,14 @@ window.bridge.onWaiting((waiting) => {
 
 window.bridge.onAnswered(({ id, refused }) => {
   for (const [seat, session] of departing) if (session === id) seat.answered(refused);
+});
+
+window.bridge.onGreet(() => {
+  if (seats.size + departing.size > 0 || greeting) return; // 桌面上已經有人了，看得出來開著
+  const seat = open(0, 'claude');
+  seat.greet();
+  greeting = new Greeting(seat);
+  draw();
 });
 
 /** 下一個出現的人從頭開始等；測試模式可以跳過前面 3 分鐘，直接看最後會怎樣。 */
@@ -89,7 +104,7 @@ function draw(): void {
     restart();
     noise.rest();
   }
-  if (seats.size + departing.size === 0) {
+  if (seats.size + departing.size === 0 && !greeting) {
     clearInterval(drawing);
     drawing = undefined;
     painter.rest();
@@ -113,7 +128,8 @@ function play(delta: number): void {
     if (sound) noise.play(sound, 1);
     if (!seat.departing) departing.delete(seat);
   }
-  if (seats.size + departing.size === 0) draw(); // 最後一個也演完離開了
+  if (greeting && !greeting.update(delta)) greeting = null;
+  if (seats.size + departing.size === 0 && !greeting) draw(); // 最後一個也演完離開了
   if (first?.still) noise.rest(); // 石頭不會再出聲，不要佔著喇叭
   const { mood } = patience;
   const parts = company.cast(mood, [...seats.values()].filter(({ visible }) => visible).map(({ id }) => id));

@@ -4,6 +4,7 @@ import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { app, BrowserWindow, Menu, type MenuItemConstructorOptions, nativeImage, net, protocol, Tray } from 'electron';
 import { readCasting } from './casting.ts';
+import { Containers } from './containers.ts';
 import { DemoSessions } from './demo.ts';
 import { DeskmateWindows } from './deskmateWindows.ts';
 import { hideFromDock, MAC } from './mac.ts';
@@ -19,6 +20,8 @@ const PROJECT = path.dirname(import.meta.dirname);
 /** 每隔多久看一次 session 的狀態（毫秒）；只是讀幾個小檔案，幾乎不耗電。 */
 const LOOK_MS = 300;
 const PAGE = 'app://page/index.html';
+/** 選單裡「出來探頭」的代號。 */
+const PEEK = 'peek';
 
 /** 沒有人留著的話會被回收，系統匣的圖示就不見了。 */
 let tray: Tray | null = null;
@@ -59,22 +62,29 @@ function createPage(): BrowserWindow {
   return page;
 }
 
+/** 出來打個招呼再縮下去；桌面上已經有人時，網頁不會理。 */
+const greet = (page: BrowserWindow): void => page.webContents.send('greet');
+
 /** extra：放在選單最上面的項目。 */
 function addTray(page: BrowserWindow, deskmates: DeskmateWindows, extra: MenuItemConstructorOptions[]): Tray {
   const picture = path.join(import.meta.dirname, 'icon.png');
   // Mac 的選單列比較矮：當成兩倍精細的圖，看起來就是一半大。
   const icon = new Tray(MAC ? nativeImage.createFromBuffer(readFileSync(picture), { scaleFactor: 2 }) : picture);
   icon.setToolTip(NAME);
-  icon.setContextMenu(
-    Menu.buildFromTemplate([
-      ...extra,
-      { label: '暫時不要出現', type: 'checkbox', click: ({ checked }) => deskmates.show(!checked) },
-      { label: '靜音', type: 'checkbox', click: ({ checked }) => page.webContents.setAudioMuted(checked) },
-      { label: '重新載入', click: () => page.reload() },
-      { type: 'separator' },
-      { label: '結束', click: () => app.quit() },
-    ]),
-  );
+  const hide = (on: boolean) => {
+    deskmates.show(!on);
+    menu.getMenuItemById(PEEK)!.enabled = !on; // 藏起來時按了也看不到
+  };
+  const menu = Menu.buildFromTemplate([
+    ...extra,
+    { id: PEEK, label: '出來探頭', click: () => greet(page) },
+    { label: '暫時不要出現', type: 'checkbox', click: ({ checked }) => hide(checked) },
+    { label: '靜音', type: 'checkbox', click: ({ checked }) => page.webContents.setAudioMuted(checked) },
+    { label: '重新載入', click: () => page.reload() },
+    { type: 'separator' },
+    { label: '結束', click: () => app.quit() },
+  ]);
+  icon.setContextMenu(menu);
   return icon;
 }
 
@@ -124,6 +134,13 @@ function startDemo(page: BrowserWindow): { readonly sessions: DemoSessions; read
   };
 }
 
+/** 這台電腦和容器裡的 Claude Code。 */
+function realSessions(): SessionReader {
+  const containers = new Containers();
+  containers.start();
+  return new SessionReader(SESSIONS_FOLDER, undefined, () => containers.sessions());
+}
+
 async function start(): Promise<void> {
   hideFromDock(app);
   servePage();
@@ -132,7 +149,9 @@ async function start(): Promise<void> {
   const demo = DEMO ? startDemo(page) : null;
   tray = addTray(page, deskmates, demo?.menu ?? []);
   app.on('before-quit', () => tray?.destroy()); // 不然圖示會留到滑鼠移過去才消失
-  watchSessions(page, tray, demo?.sessions ?? new SessionReader(SESSIONS_FOLDER));
+  watchSessions(page, tray, demo?.sessions ?? realSessions());
+  // 只有剛開的這一次，重新載入不算；要在 watchSessions 之後，網頁才會先知道有沒有人在等。
+  page.webContents.once('did-finish-load', () => greet(page));
   await page.loadURL(PAGE);
 }
 

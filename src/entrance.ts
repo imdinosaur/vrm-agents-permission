@@ -56,10 +56,15 @@ export class Entrance {
     return this.height === 1;
   }
 
-  /** clock：一起演的動作現在該演到第幾秒；每個人換好視窗的時間差一點，照這個才會同時。 */
-  update(delta: number, wanted: Mood, clock = this.seconds + delta): void {
+  /** 已經縮到看不見，還沒有要再冒出來。 */
+  get ducked(): boolean {
+    return this.leaving && this.height === 0;
+  }
+
+  /** wanted：該演什麼，null 是縮下去就不再出來。clock：一起演的動作現在該演到第幾秒；每個人換好視窗的時間差一點，照這個才會同時。 */
+  update(delta: number, wanted: Mood | null, clock = this.seconds + delta): void {
     this.seconds += delta;
-    this.leaving = this.resizing || wanted.turn !== this.mood.turn;
+    this.leaving = this.resizing || wanted?.turn !== this.mood.turn;
     if (this.mood.party && !this.leaving) this.seconds = Math.max(0, clock);
     if (!this.leaving) {
       this.height = Math.min(1, this.height + delta / RISE);
@@ -68,7 +73,7 @@ export class Entrance {
       this.height = Math.max(0, this.height - delta / DUCK);
     } else {
       this.hidden += delta;
-      if (this.hidden >= PAUSE && !this.resizing) this.change(wanted);
+      if (wanted && this.hidden >= PAUSE && !this.resizing) this.change(wanted);
     }
   }
 

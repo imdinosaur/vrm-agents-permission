@@ -126,6 +126,11 @@ export class Seat {
     return this.farewell !== null;
   }
 
+  /** 已經縮到看不見了。 */
+  get ducked(): boolean {
+    return this.entrance.ducked;
+  }
+
   /** 變成石頭躺好了，不會再有動作和聲音。 */
   get still(): boolean {
     return this.stone?.still ?? false;
@@ -157,12 +162,19 @@ export class Seat {
     this.note.hidden = note === '';
   }
 
-  /** 演一小段再畫出來；有該發出的聲音時回傳。clock：一起演的動作該演到第幾秒。 */
-  update(delta: number, mood: Mood, clock?: number): Sound | null {
+  /** 不是有人在等，只是出來打個招呼，讓你知道程式開著。 */
+  greet(): void {
+    this.label('已經啟動', '');
+    this.plea.textContent = '需要你授權時再出來';
+    this.tag.classList.add('greeting');
+  }
+
+  /** 演一小段再畫出來；有該發出的聲音時回傳。mood：null 是縮下去就不再出來。clock：一起演的動作該演到第幾秒。 */
+  update(delta: number, mood: Mood | null, clock?: number): Sound | null {
     if (this.farewell) return this.depart(delta);
     if (!this.avatar || !this.visible) return null; // 藏起來時不用畫
     const { mood: before, seconds } = this.entrance;
-    this.entrance.update(delta, this.possible(mood), clock);
+    this.entrance.update(delta, mood && this.possible(mood), clock);
     const asleep = this.still;
     this.pose(this.avatar, delta);
     this.playTrail(delta);

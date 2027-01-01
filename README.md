@@ -13,7 +13,7 @@ pnpm install
 pnpm start
 ```
 
-套件用 pnpm 管理，還沒有的話先執行 `npm install -g pnpm`。第一次執行會下載 Electron。開著之後圖示在系統匣，停在上面會顯示看得到幾個 session、幾個在等你；右鍵可以暫時不要出現、靜音、重新載入或結束。
+套件用 pnpm 管理，還沒有的話先執行 `npm install -g pnpm`。第一次執行會下載 Electron。啟動好了會有一個角色探頭揮揮手，大約 4 秒後縮下去；剛好有 session 在等你授權的話，就直接出來叫你。開著之後圖示在系統匣，停在上面會顯示看得到幾個 session、幾個在等你；右鍵可以叫角色出來探頭（確認還開著）、暫時不要出現、靜音、重新載入或結束。終端機如果出現 `crashpad` 的 `CreateFile` 錯誤，是 Electron 內建的當機回報工具沒有連上，不影響使用。
 
 想先看觸發時會怎樣，用測試模式：
 
@@ -86,7 +86,16 @@ Claude Code 會把每個 session 的狀態寫在 `~/.claude/sessions/`，等授�
 
 不用 hooks 的原因：按下允許或拒絕的那一刻沒有任何 hook，要等工具跑完才有，拒絕時則完全沒有。
 
-這些檔案沒有正式的說明，是用 2.1.358 版實際測出來的。改版後如果角色不再出現，先看系統匣的數字：session 是 0 個，就是格式變了。如果拒絕也被當成允許，就是對話紀錄的欄位變了。WSL、容器和雲端的 session 看不到。
+這些檔案沒有正式的說明，是用 2.1.358 版實際測出來的。改版後如果角色不再出現，先看系統匣的數字：session 是 0 個，就是格式變了。如果拒絕也被當成允許，就是對話紀錄的欄位變了。WSL 和雲端的 session 看不到。
+
+### 容器裡的 Claude Code
+
+Docker 容器裡的也看得到，不用改容器的設定，名牌上會寫 🐳 和容器的名稱。它們的狀態檔在容器裡，所以由 `electron/containers.ts` 請 Docker 讀：
+
+- 每 10 秒找一次有 `claude` 在執行的容器，用 `docker exec` 在裡面留一個小程式，每 0.5 秒看一次狀態檔，只讀不寫。這個程式結束時，容器裡的也會跟著停。沒有 Claude 的容器不會進去。
+- 讀的是容器預設使用者的 `~/.claude`（或 `CLAUDE_CONFIG_DIR`），用別的使用者執行的 Claude 看不到。
+- 要分得出拒絕，容器的對話紀錄得掛在主機的 `~/.claude/projects/` 底下；沒有掛的話，一律當作允許。
+- 沒有安裝 Docker，或 Docker 沒開，就當作沒有容器。
 
 目前只支援 Claude Code。Codex 和 Antigravity 要怎麼接，寫在 [docs/connect-other-agents.md](docs/connect-other-agents.md)。
 
@@ -112,6 +121,7 @@ Claude Code 會把每個 session 的狀態寫在 `~/.claude/sessions/`，等授�
 - `src/avatar/painted.ts`：殘影和石頭共用，從模型的材質讀出顏色和透明度。
 - `tools/actions/`：動作一覽的網頁，不會放進程式裡。卡片照 `src/patience.ts` 的 `TURNS` 和 `calling.ts` 的 `JOINT_ACTS` 自動產生；新增動作時，要在 `list.ts` 的 `ABOUT` 寫上名稱和說明。
 - `src/entrance.ts`：冒出來和縮下去。換動作、改變視窗大小都在縮下去、看不見的時候做。
+- `src/greeting.ts`：剛啟動，或在系統匣的選單選「出來探頭」時，出來打招呼；多久縮下去是 `GREETING`，名牌的字在 `src/seat.ts` 的 `greet`。
 - `src/view.ts`：角色多大、螢幕下緣切在身體的哪裡。
 - `src/noise.ts`：聲音，都是程式合成的，沒有音檔。
 
