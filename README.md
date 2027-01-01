@@ -2,9 +2,9 @@
 
 平常桌面上什麼都沒有。有 Claude Code 的 session 等你授權時，角色才會從螢幕下緣探頭出來叫你；太久不理就會一次次縮回去再冒出來，每次都更大、更吵，最後佔滿整個螢幕。好幾個 session 同時在等時，有時候還會湊在一起演。按下允許或拒絕，就自己離開。
 
-![三個角色輪流探頭：第一個跳著喊，第二個跑來跑去，第三個佔滿螢幕、用大木槌敲出裂痕；每次按下允許後離開](docs/demo.gif)
+![三個角色輪流探頭：第一個跳著喊，第二個跑來跑去，第三個佔滿螢幕、用大木槌敲出裂痕；最後三個同時出現，撞成一團再一起跳舞；每次按下允許後離開](docs/demo.gif)
 
-輪流出場的是附在專案裡的三個模型，依序給 Claude Code、Codex 和 Antigravity 用；目前真的接上的只有 Claude Code，見[模型](#模型)。
+前面輪流出場、最後一起演的，是附在專案裡的三個模型，依序給 Claude Code、Codex 和 Antigravity 用；目前真的接上的只有 Claude Code，見[模型](#模型)。
 
 ## 使用
 
@@ -51,12 +51,14 @@ pnpm actions
 
 ## 模型
 
-附在專案裡的有三個，每種程式各用一個：
+附在專案裡的有三個角色，每種程式各用一個，都是二頭身：
 
 | Claude Code | Codex | Antigravity |
 |:---:|:---:|:---:|
-| <img src="docs/claude_chibi.png" width="260" alt="橘色長髮、穿白色和橘色洋裝的 Q 版角色，舉手打招呼"> | <img src="docs/gpt_chibi.png" width="260" alt="白色長髮、有龍角和龍尾巴、穿白色長裙的 Q 版角色，舉手打招呼"> | <img src="docs/gemini_chibi.png" width="260" alt="藍紫色長髮、有貓耳、戴星星髮飾的 Q 版角色，舉手打招呼"> |
+| <img src="docs/claude_chibi.png" width="260" alt="橘色長髮、穿白色和橘色洋裝的 Q 版角色，舉手打招呼"> | <img src="docs/gpt_chibi.png" width="260" alt="白色長髮、有龍角、龍翅膀和龍尾巴、穿白色長裙的 Q 版角色，舉手打招呼"> | <img src="docs/gemini_chibi.png" width="260" alt="藍紫色長髮、有貓耳、戴星星髮飾的 Q 版角色，舉手打招呼"> |
 | `claude_chibi.vrm` | `gpt_chibi.vrm` | `gemini_chibi.vrm` |
+
+每個角色另外有三頭身的版本，檔名多了 `_3ht`，例如 `claude_chibi_3ht.vrm`。
 
 要換的話，把 `.vrm` 放進 `models/`，在 `models.json` 寫每種程式各用哪個檔案：
 
